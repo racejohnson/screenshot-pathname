@@ -105,5 +105,50 @@ import Testing
         #expect(when(15 * 3600) == "12:24 AM")
         #expect(when(16 * 3600) == "Yesterday, 11:24 PM")
         #expect(when(3 * 86400) == "Nov 12 at 3:24 PM")
+        // A year back, the date alone would read as a few days ago.
+        #expect(when(370 * 86400) == "Nov 10, 2025 at 3:24 PM")
+        // A creation date ahead of the clock (copied from a Mac whose clock runs fast).
+        #expect(when(-30) == "Just now")
+        #expect(when(-2 * 3600) == "5:24 PM")
+    }
+
+    @Test func saysYesterdayAcrossTheNewYear() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 0, minute: 30)))
+        let when = Screenshot.when(now.addingTimeInterval(-90 * 60), now: now, calendar: calendar, locale: Locale(identifier: "en_US"))
+        #expect(when.replacingOccurrences(of: "\u{202F}", with: " ") == "Yesterday, 11:00 PM")
+    }
+
+    @Test func keepsTheRegionsClockButWritesInEnglish() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 15, minute: 24)))
+        func when(_ ago: TimeInterval, _ locale: String) -> String {
+            Screenshot.when(now.addingTimeInterval(-ago), now: now, calendar: calendar, locale: Locale(identifier: locale))
+        }
+        #expect(when(3600, "en_GB") == "14:24")
+        #expect(when(16 * 3600, "de_DE") == "Yesterday, 23:24")
+        let german = when(3 * 86400, "de_DE")
+        #expect(german.contains("Nov") && german.contains("15:24"))
+        // German's own "12. Nov. um 15:24" would sit beside English rows.
+        #expect(!german.contains("um"))
+    }
+
+    @Test func summarisesTheFolderForTheFooter() {
+        #expect(Screenshot.summary(watching: false, hasAny: true, today: 3) == "Not watching")
+        #expect(Screenshot.summary(watching: true, hasAny: false, today: 0) == "Watching for screenshots")
+        #expect(Screenshot.summary(watching: true, hasAny: true, today: 0) == "None today")
+        #expect(Screenshot.summary(watching: true, hasAny: true, today: 1) == "1 screenshot today")
+        #expect(Screenshot.summary(watching: true, hasAny: true, today: 12) == "12 screenshots today")
+    }
+
+    @Test func aFileSavedOverInPlaceIsADifferentScreenshot() {
+        // Its thumbnail is cached by the screenshot, so the edit must not compare equal.
+        let url = URL(fileURLWithPath: folder + "/Screenshot.png")
+        let before = Screenshot(url: url, created: now, modified: now)
+        let after = Screenshot(url: url, created: now, modified: now.addingTimeInterval(60))
+        #expect(before != after)
+        #expect(before.id == after.id)
     }
 }

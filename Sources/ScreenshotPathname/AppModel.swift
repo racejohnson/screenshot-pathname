@@ -35,8 +35,9 @@ final class AppModel {
     /// The newest screenshots in the folder, newest first.
     private(set) var recent: [Screenshot] = []
     private(set) var todayCount = 0
-    /// Small pictures of `recent`, by path. Made on this Mac by Quick Look.
-    private(set) var thumbnails: [String: NSImage] = [:]
+    /// Small pictures of `recent`, made on this Mac by Quick Look. Keyed by the screenshot,
+    /// not its path, so a file saved over in place gets a new one.
+    private(set) var thumbnails: [Screenshot: NSImage] = [:]
     /// The path copied since the panel last opened; its row is filled in.
     private(set) var copiedPath: String?
     /// The moment the rows' "5 minutes ago" is measured from.
@@ -52,7 +53,7 @@ final class AppModel {
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var copyTask: Task<Void, Never>?
     @ObservationIgnored private var feedbackTask: Task<Void, Never>?
-    @ObservationIgnored private var loadingThumbnails: Set<String> = []
+    @ObservationIgnored private var loadingThumbnails: Set<Screenshot> = []
     @ObservationIgnored private let notificationPresenter = NotificationPresenter()
 
     private enum Keys {
@@ -120,7 +121,10 @@ final class AppModel {
         panel.canCreateDirectories = true
         panel.directoryURL = folder
         panel.prompt = "Watch Folder"
+        let previous = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
+        // Left active with no window, this app would keep the keyboard from the one the user was in.
+        defer { previous?.activate() }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         customFolderPath = url.path
         refresh()
@@ -202,20 +206,20 @@ final class AppModel {
         let all = folderAvailable ? Screenshot.list(in: folder) : []
         recent = Array(all.prefix(Self.recentLimit))
         todayCount = all.count { Calendar.current.isDate($0.created, inSameDayAs: now) }
-        thumbnails = thumbnails.filter { path, _ in recent.contains { $0.id == path } }
+        thumbnails = thumbnails.filter { recent.contains($0.key) }
         loadThumbnails()
     }
 
     private func loadThumbnails() {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
-        for screenshot in recent where thumbnails[screenshot.id] == nil && !loadingThumbnails.contains(screenshot.id) {
-            loadingThumbnails.insert(screenshot.id)
+        for screenshot in recent where thumbnails[screenshot] == nil && !loadingThumbnails.contains(screenshot) {
+            loadingThumbnails.insert(screenshot)
             Task {
                 let image = await Self.thumbnail(of: screenshot.url, scale: scale)
-                // A failure (the file is still being written) is tried again at the next look.
-                loadingThumbnails.remove(screenshot.id)
+                // A failure is tried again at the next look.
+                loadingThumbnails.remove(screenshot)
                 if let image, recent.contains(screenshot) {
-                    thumbnails[screenshot.id] = NSImage(cgImage: image, size: .zero)
+                    thumbnails[screenshot] = NSImage(cgImage: image, size: .zero)
                 }
             }
         }
@@ -233,13 +237,12 @@ final class AppModel {
 
     /// Files that land together (one per display) settle on the newest with a single copy.
     private func handleNewScreenshot(_ url: URL) {
-        rescan()
         copyTask?.cancel()
         copyTask = Task {
             // Let the capture tool finish writing the file and its own clipboard work first.
             try? await Task.sleep(for: .seconds(0.4))
             guard !Task.isCancelled else { return }
-            loadThumbnails()
+            rescan()
             guard autoCopy, FileManager.default.fileExists(atPath: url.path) else { return }
             // FSEvents reports the real path; copy the path as the folder spells it, which
             // is the one the list shows.
@@ -355,7 +358,7 @@ final class AppModel {
     /// One made-up state for the README's pictures.
     struct Demo {
         var recent: [Screenshot]
-        var thumbnails: [String: NSImage]
+        var thumbnails: [Screenshot: NSImage]
         var copied: Screenshot?
         var autoCopy = true
         var todayCount: Int
@@ -375,7 +378,7 @@ final class AppModel {
 }
 
 /// macOS hides notifications from the active app unless asked to show them, and this app
-/// becomes active while its folder panel is open.
+/// becomes active while the folder chooser is open.
 private final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,

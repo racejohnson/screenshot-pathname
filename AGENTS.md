@@ -10,10 +10,10 @@ Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 26+) that copies the
 - **Test**: `swift test` (single suite: `swift test --filter ScreenshotTests`)
 - **Build app**: `scripts/build-app.sh` → `build/Screenshot Pathname.app` (universal release; `--debug` for a native debug build). Signs with the first Developer ID or Apple Development identity in the keychain, else ad-hoc; `SIGN_IDENTITY` overrides. It also records the real SDK version so macOS doesn't run the app in compatibility mode.
 - **Install**: `scripts/install.sh` (builds, moves the bundle to `/Applications/Screenshot Pathname.app`, relaunches)
-- **README images**: `scripts/readme-pictures.sh` redraws `docs/panel.png`, `icon-on.png` and `icon-off.png` from made-up screenshots (`--readme <folder>`; safe beside the installed app). Run it when the panel or menu bar icon changes. `docs/icon.png` is the app icon.
+- **README images**: `scripts/readme-pictures.sh` redraws `docs/panel.png`, `icon-on.png` and `icon-off.png` from made-up screenshots (`--readme <folder>`; safe beside the installed app, and it removes the debug bundle it builds). Run it when the panel or menu bar icon changes. `docs/icon.png` is the app icon.
 - **Icon preview**: `scripts/icon-preview.sh` (renders `AppIcon.icon` in every appearance and at Finder sizes into `build/icon-preview/`)
 
-Don't launch a second copy while the installed app runs: both would copy paths.
+Don't launch a second copy while the installed app runs: both would copy paths. The app quits at launch if another copy is running, however it was started.
 
 ## Architecture
 
@@ -42,7 +42,7 @@ The panel lists the four newest screenshots with Quick Look thumbnails (made on 
 
 - One `@Observable` model, no Combine, no protocols for single implementations. AppKit owns the status item and panel; SwiftUI draws the panel's content.
 - Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.copied` is the screenshot whose path was just copied.
-- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`) and test them with Swift Testing.
+- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`, `Screenshot.summary`) and test them with Swift Testing.
 - Log with `os.Logger` (subsystem = bundle ID), never `print`. No force unwraps.
 - Comments only where a reader needs the why.
 - UserDefaults keys: `autoCopyEnabled`, `notifyOnCopy`, `customFolderPath`, `openAtLogin` (the login choice: on for a new install, restored at launch if macOS drops the registration after a rebuild or move).

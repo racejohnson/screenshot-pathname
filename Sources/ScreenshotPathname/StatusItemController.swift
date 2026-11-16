@@ -38,7 +38,16 @@ final class StatusItemController: NSObject {
 
     static func image(for face: Face) -> NSImage {
         if face == .copied {
-            return NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil) ?? NSImage()
+            // On the glyph's 18 pt canvas, so the item keeps its width and the menu bar doesn't shift.
+            let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+                guard let symbol = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?
+                    .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold)) else { return false }
+                let size = symbol.size
+                symbol.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
+                return true
+            }
+            image.isTemplate = true
+            return image
         }
         // 18 pt template images from Assets.car; SF Symbols when run outside the app bundle (swift run).
         if let image = NSImage(named: face == .on ? "MenuBarIcon" : "MenuBarIconPaused") {

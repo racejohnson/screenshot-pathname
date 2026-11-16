@@ -14,7 +14,7 @@ struct PanelView: View {
             if !model.folderAvailable {
                 Banner(text: "Can’t find \(ScreenshotFolder.displayPath(model.folder)). Is its drive connected?")
             } else if !model.autoCopy {
-                Banner(text: "Auto Copy is off. Click a screenshot to copy its path.")
+                Banner(text: "Auto Copy is off. New screenshots aren’t copied.")
             }
 
             PathBar(model: model)
@@ -22,7 +22,7 @@ struct PanelView: View {
 
             SectionHeader(title: "Recent", hint: "click to copy its path")
             if model.recent.isEmpty {
-                Text(model.folderAvailable ? "No screenshots yet" : "Nothing to show while the folder is away")
+                Text(model.folderAvailable ? "New screenshots will appear here" : "No screenshots to show")
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,7 +43,7 @@ struct PanelView: View {
             VStack(spacing: 8) {
                 SwitchRow(
                     title: "Auto Copy",
-                    hint: model.autoCopy ? "Each new screenshot’s path is copied" : "New screenshots are left alone",
+                    hint: model.autoCopy ? "Each new screenshot’s path is copied" : "You can still copy one from the list",
                     isOn: $model.autoCopy
                 )
                 SwitchRow(title: "Notify on Copy", isOn: $model.notifyOnCopy)
@@ -208,7 +208,7 @@ private struct Footer: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text(summary)
+            Text(Screenshot.summary(watching: model.folderAvailable, hasAny: !model.recent.isEmpty, today: model.todayCount))
                 .foregroundStyle(.secondary)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }
@@ -221,23 +221,12 @@ private struct Footer: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 2)
     }
-
-    private var summary: String {
-        if !model.folderAvailable { return "Not watching" }
-        if model.recent.isEmpty { return "Watching for screenshots" }
-        switch model.todayCount {
-        case 0: return "None today"
-        case 1: return "1 screenshot today"
-        default: return "\(model.todayCount) screenshots today"
-        }
-    }
 }
 
 // MARK: Path bar
 
-/// The capsule at the top, where Audio Priority has its level sliders. It offers the
-/// newest screenshot's path; after a copy it holds the path that was copied, filled white
-/// as a slider at full is, until the panel is next opened.
+/// The capsule at the top. It offers the newest screenshot's path; after a copy it holds
+/// the path that was copied, filled white, until the panel is next opened.
 private struct PathBar: View {
     let model: AppModel
     @State private var isHovering = false
@@ -246,11 +235,12 @@ private struct PathBar: View {
         let screenshot = model.featured
         let isFilled = screenshot.map(model.isCopied) ?? false
         let path = screenshot.map { ScreenshotFolder.displayPath($0.url) }
+        let emptyText = model.folderAvailable ? "No screenshots yet" : "Folder not found"
         HStack(spacing: 8) {
             Image(systemName: screenshot == nil ? "photo" : isFilled ? "checkmark" : "doc.on.clipboard")
                 .font(.system(size: 12, weight: .medium))
                 .frame(width: 24)
-            Text(path ?? (model.folderAvailable ? "No screenshots yet" : "Folder unavailable"))
+            Text(path ?? emptyText)
                 .font(.system(size: 11.5, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -274,11 +264,20 @@ private struct PathBar: View {
         .onTapGesture {
             if let screenshot { withAnimation(Motion.glide) { model.copy(screenshot) } }
         }
+        // Focus comes from the keyboard only (Tab, with keyboard navigation on), so a
+        // click leaves no focus ring behind.
+        .focusable(screenshot != nil, interactions: .activate)
+        .onKeyPress(keys: [.return, .space]) { _ in
+            guard let screenshot else { return .ignored }
+            withAnimation(Motion.glide) { model.copy(screenshot) }
+            return .handled
+        }
         // The path in full, since it is cut short in the bar.
         .help(screenshot.map { isFilled ? "Copied: \($0.url.path)" : "Click to copy \($0.url.path)" } ?? "")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(screenshot.map { "\(isFilled ? "Copied" : "Copy path"), \($0.url.lastPathComponent)" } ?? "No screenshots yet")
+        .accessibilityLabel(screenshot.map { "\(isFilled ? "Copied" : "Copy path"), \($0.url.lastPathComponent)" } ?? emptyText)
         .accessibilityAddTraits(screenshot == nil ? [] : .isButton)
+        .accessibilityAction { if let screenshot { model.copy(screenshot) } }
     }
 }
 
@@ -286,16 +285,20 @@ private struct PathBar: View {
 
 private struct ScreenshotRow: View {
     static let height: CGFloat = 38
+    /// The folder row centres its glyph in the same width, so the two rows' text lines up.
+    static let thumbnailWidth: CGFloat = 38
 
     let model: AppModel
     let screenshot: Screenshot
 
     @State private var isHovering = false
     @FocusState private var isFocused: Bool
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
 
     var body: some View {
         let isCurrent = model.isCopied(screenshot)
-        let when = Screenshot.when(screenshot.created, now: model.now)
+        let when = Screenshot.when(screenshot.created, now: model.now, calendar: calendar, locale: locale)
         HStack(spacing: 8) {
             thumbnail(isCurrent: isCurrent)
             VStack(alignment: .leading, spacing: 0) {
@@ -333,7 +336,7 @@ private struct ScreenshotRow: View {
         }
         .help(isCurrent ? "Copied: \(screenshot.url.path)" : "Click to copy \(screenshot.url.path)")
         .contextMenu {
-            Button("Copy Path") { model.copy(screenshot) }
+            Button("Copy Path") { withAnimation(Motion.glide) { model.copy(screenshot) } }
             Button("Show in Finder") { model.showInFinder(screenshot) }
         }
         .focusable()
@@ -342,7 +345,7 @@ private struct ScreenshotRow: View {
         // stray border. A focused row takes the hover fill instead.
         .focusEffectDisabled()
         .onKeyPress(keys: [.return, .space]) { _ in
-            model.copy(screenshot)
+            withAnimation(Motion.glide) { model.copy(screenshot) }
             return .handled
         }
         .accessibilityElement(children: .ignore)
@@ -355,7 +358,7 @@ private struct ScreenshotRow: View {
     private func thumbnail(isCurrent: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
         Group {
-            if let image = model.thumbnails[screenshot.id] {
+            if let image = model.thumbnails[screenshot] {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -368,7 +371,7 @@ private struct ScreenshotRow: View {
                     .background(isCurrent ? AnyShapeStyle(.white.opacity(0.24)) : AnyShapeStyle(.primary.opacity(0.075)))
             }
         }
-        .frame(width: 38, height: 26)
+        .frame(width: Self.thumbnailWidth, height: 26)
         .clipShape(shape)
         .overlay(shape.strokeBorder(isCurrent ? AnyShapeStyle(.white.opacity(0.5)) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: 0.5))
         .accessibilityHidden(true)
@@ -389,6 +392,7 @@ private struct FolderRow: View {
                 .font(.system(size: 10, weight: .semibold))
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(.primary.opacity(0.075)))
+                .frame(width: ScreenshotRow.thumbnailWidth)
                 .opacity(model.folderAvailable ? 1 : 0.42)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
@@ -403,7 +407,7 @@ private struct FolderRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
-                    Text("Not available")
+                    Text("Not found")
                         .font(.system(size: 11))
                         .foregroundStyle(.orange)
                 }

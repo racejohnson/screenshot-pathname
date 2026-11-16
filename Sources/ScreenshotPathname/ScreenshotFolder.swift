@@ -2,7 +2,7 @@ import Foundation
 
 /// Where screenshots land: a custom folder the user chose, or the macOS screenshot location.
 enum ScreenshotFolder {
-    /// Resolves the folder to watch. A custom folder wins even when missing, so the menu can
+    /// Resolves the folder to watch. A custom folder wins even when missing, so the panel can
     /// show it as unavailable; the macOS location falls back to ~/Desktop, as screencapture does.
     static func resolve(
         custom: String?,
@@ -42,7 +42,7 @@ enum ScreenshotFolder {
             && isDirectory.boolValue
     }
 
-    /// `~/Screenshots` style, for the menu.
+    /// `~/Screenshots` style, for the panel.
     static func displayPath(_ url: URL, home: String = NSHomeDirectory()) -> String {
         let path = url.path
         if path == home { return "~" }

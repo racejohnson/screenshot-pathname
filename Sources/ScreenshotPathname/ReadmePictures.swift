@@ -4,8 +4,9 @@ import SwiftUI
 
 private let log = Logger(subsystem: "com.racejohnson.ScreenshotPathname", category: "readme")
 
-/// `--readme <folder>`: the README's pictures, drawn from made-up screenshots so they come
-/// out the same on any Mac. No window is shown, and nothing outside the app is touched.
+/// `--readme <folder>`: the README's pictures, drawn from made-up screenshots in a fixed
+/// language and calendar, so they do not depend on the Mac's own. No window is shown, and
+/// nothing outside the app is touched.
 @MainActor
 enum ReadmePictures {
     private struct Shot {
@@ -15,23 +16,30 @@ enum ReadmePictures {
         var isDark: Bool
     }
 
-    static func write(to folder: URL) {
+    private static let locale = Locale(identifier: "en_US")
+    private static let calendar = Calendar(identifier: .gregorian)
+
+    /// Whether every picture was drawn and written.
+    static func write(to folder: URL) -> Bool {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let model = AppModel(isDemo: true)
         // Sunday 15 November 2026, 3:24 PM.
-        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 15, minute: 24, second: 40)) ?? Date()
+        let now = calendar.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 15, minute: 24, second: 40)) ?? Date()
         let made: [(name: String, minutesAgo: Double)] = [
             ("Screenshot 2026-11-15 at 3.24.21 PM.png", 0.3),
             ("Screenshot 2026-11-15 at 3.19.02 PM.png", 5.6),
             ("CleanShot 2026-11-15 at 14.58.11@2x.png", 26.5),
             ("Screenshot 2026-11-15 at 11.07.45 AM.png", 257),
         ]
-        let recent = made.map { Screenshot(url: model.folder.appendingPathComponent($0.name), created: now.addingTimeInterval(-$0.minutesAgo * 60)) }
-        var thumbnails: [String: NSImage] = [:]
+        let recent = made.map { shot in
+            let created = now.addingTimeInterval(-shot.minutesAgo * 60)
+            return Screenshot(url: model.folder.appendingPathComponent(shot.name), created: created, modified: created)
+        }
+        var thumbnails: [Screenshot: NSImage] = [:]
         for (index, screenshot) in recent.enumerated() {
             let renderer = ImageRenderer(content: MadeUpScreenshot(index: index).frame(width: 76, height: 52))
             renderer.scale = 3
-            thumbnails[screenshot.id] = renderer.nsImage
+            thumbnails[screenshot] = renderer.nsImage
         }
         func demo(copied: Screenshot?, autoCopy: Bool = true) -> AppModel.Demo {
             AppModel.Demo(recent: recent, thumbnails: thumbnails, copied: copied, autoCopy: autoCopy, todayCount: 6, now: now)
@@ -54,10 +62,16 @@ enum ReadmePictures {
         model.show(demo(copied: nil, autoCopy: false))
         shoot(dark: true)
 
-        save(hero(shots), to: folder.appendingPathComponent("panel.png"))
-        save(chip(StatusItemController.image(for: .on)), to: folder.appendingPathComponent("icon-on.png"))
-        save(chip(StatusItemController.image(for: .paused)), to: folder.appendingPathComponent("icon-off.png"))
+        var written = shots.count == 3
+        written = save(hero(shots), to: folder.appendingPathComponent("panel.png")) && written
+        written = save(chip(StatusItemController.image(for: .on)), to: folder.appendingPathComponent("icon-on.png")) && written
+        written = save(chip(StatusItemController.image(for: .paused)), to: folder.appendingPathComponent("icon-off.png")) && written
+        guard written else {
+            log.error("Could not draw or write every picture in \(folder.path, privacy: .public)")
+            return false
+        }
         log.info("Wrote the README's pictures to \(folder.path, privacy: .public)")
+        return true
     }
 
     /// The panel's content on a flat stand-in for the glass, at the display's scale.
@@ -66,6 +80,8 @@ enum ReadmePictures {
         let view = PanelView(model: model, close: {})
             .background(Color(nsColor: backdrop(dark: dark)))
             .environment(\.colorScheme, dark ? .dark : .light)
+            .environment(\.locale, locale)
+            .environment(\.calendar, calendar)
             .environment(\.drawsForPictures, true)
         let host = NSHostingView(rootView: view)
         host.appearance = appearance
@@ -178,12 +194,19 @@ enum ReadmePictures {
         return image
     }
 
-    private static func save(_ image: NSImage, to url: URL) {
-        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return }
+    /// Whether the picture was written.
+    private static func save(_ image: NSImage, to url: URL) -> Bool {
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+              let png = rep.representation(using: .png, properties: [:]) else {
+            log.error("Drawing \(url.lastPathComponent, privacy: .public) failed")
+            return false
+        }
         do {
-            try rep.representation(using: .png, properties: [:])?.write(to: url)
+            try png.write(to: url)
+            return true
         } catch {
             log.error("Writing \(url.lastPathComponent, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 }

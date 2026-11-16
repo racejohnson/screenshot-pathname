@@ -46,15 +46,17 @@ This builds the app, puts it in your **Applications** folder and opens it. To up
 
 Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it.
 
-- **The bar at the top** shows your newest screenshot's path. Click it to copy that path again.
+- **The bar at the top** shows the path you just copied, or else your newest screenshot's. Click it to copy that path.
 - **Recent**: your last four screenshots. Click one to copy its path. The one you copied stays filled in until you close the panel. Right-click one to show it in Finder.
 - **The folder** being watched. Click **Change** to choose a different one, go back to the macOS screenshot location, or show it in Finder.
-- **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots are left alone, and you can still click one to copy its path.
+- **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots aren't copied, and you can still click one to copy its path.
 - **Notify on Copy**: also show a notification each time a path is copied. Off by default.
 - **Open at Login**: start Screenshot Pathname when you log in. On by default.
 - **Quit**.
 
 The icon looks like <img src="docs/icon-on.png" height="20" alt="the crop-marks-and-slash icon"> while Auto Copy is on and dims its slash to <img src="docs/icon-off.png" height="20" alt="the icon with a dimmed slash"> while it's off.
+
+From the keyboard: Tab moves between screenshots, Return copies one's path, and Esc closes the panel.
 
 ## Questions
 
@@ -79,7 +81,7 @@ killall NotificationCenter
 ```
 
 **How do I uninstall it?**
-Click the menu bar icon, click **Quit**, and drag the app from Applications to the Trash.
+Open the panel, turn off **Open at Login** and click **Quit**. Then drag Screenshot Pathname from Applications to the Trash.
 
 ## For developers
 
