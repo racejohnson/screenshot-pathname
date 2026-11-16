@@ -10,7 +10,7 @@ Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 26+) that copies the
 - **Test**: `swift test` (single suite: `swift test --filter ScreenshotTests`)
 - **Build app**: `scripts/build-app.sh` → `build/Screenshot Pathname.app` (universal release; `--debug` for a native debug build). Signs with the first Developer ID or Apple Development identity in the keychain, else ad-hoc; `SIGN_IDENTITY` overrides. It also records the real SDK version so macOS doesn't run the app in compatibility mode.
 - **Install**: `scripts/install.sh` (builds, moves the bundle to `/Applications/Screenshot Pathname.app`, relaunches)
-- **README images**: `scripts/readme-pictures.sh` redraws `docs/panel.png`, `icon-on.png` and `icon-off.png` from made-up screenshots (`--readme <folder>`; safe beside the installed app, and it removes the debug bundle it builds). Run it when the panel or menu bar icon changes. `docs/icon.png` is the app icon.
+- **README images**: `scripts/readme-pictures.sh` redraws `docs/panel.png`, `icon-on.png` and `icon-off.png` from made-up screenshots (`--readme <folder>`; safe beside the installed app, and it removes the debug bundle it builds). Run it when the panel or menu bar icon changes. `docs/icon.png` is the app icon as macOS draws it (512 px, with the system's margin and shadow); replace it when `AppIcon.icon` changes.
 - **Icon preview**: `scripts/icon-preview.sh` (renders `AppIcon.icon` in every appearance and at Finder sizes into `build/icon-preview/`)
 
 Don't launch a second copy while the installed app runs: both would copy paths. The app quits at launch if another copy is running, however it was started.
