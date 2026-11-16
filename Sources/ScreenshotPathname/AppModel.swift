@@ -37,8 +37,8 @@ final class AppModel {
     private(set) var todayCount = 0
     /// Small pictures of `recent`, by path. Made on this Mac by Quick Look.
     private(set) var thumbnails: [String: NSImage] = [:]
-    /// The path of the recent screenshot that is on the clipboard, as last checked.
-    private(set) var clipboardPath: String?
+    /// The path copied since the panel last opened; its row is filled in.
+    private(set) var copiedPath: String?
     /// The moment the rows' "5 minutes ago" is measured from.
     private(set) var now = Date()
     private(set) var justCopied = false
@@ -179,22 +179,22 @@ final class AppModel {
 
     // MARK: Recent screenshots
 
-    /// The panel's top bar: the screenshot on the clipboard, or else the newest, ready to copy.
+    /// The panel's top bar: the screenshot just copied, or else the newest, ready to copy.
     var featured: Screenshot? {
-        recent.first { $0.url.path == clipboardPath } ?? recent.first
+        recent.first(where: isCopied) ?? recent.first
     }
 
-    func isOnClipboard(_ screenshot: Screenshot) -> Bool {
-        screenshot.url.path == clipboardPath
+    func isCopied(_ screenshot: Screenshot) -> Bool {
+        screenshot.url.path == copiedPath
     }
 
-    /// The list is only as fresh as the last look, and the clipboard may have moved on since
-    /// the last copy, so both are read again each time the panel opens.
+    /// The list is only as fresh as the last look, so it is read again each time the panel
+    /// opens. The filled row is the answer to a copy, not a standing state: left over from
+    /// an earlier visit it reads as a stuck selection, so every visit starts with none.
     func panelDidOpen() {
         guard !isDemo else { return }
+        copiedPath = nil
         rescan()
-        let onClipboard = NSPasteboard.general.string(forType: .string)
-        clipboardPath = recent.map(\.url.path).first { $0 == onClipboard }
     }
 
     private func rescan() {
@@ -256,7 +256,7 @@ final class AppModel {
     }
 
     private func copy(_ url: URL) {
-        clipboardPath = url.path
+        copiedPath = url.path
         justCopied = true
         feedbackTask?.cancel()
         feedbackTask = Task {
@@ -356,7 +356,7 @@ final class AppModel {
     struct Demo {
         var recent: [Screenshot]
         var thumbnails: [String: NSImage]
-        var onClipboard: Screenshot?
+        var copied: Screenshot?
         var autoCopy = true
         var todayCount: Int
         var now: Date
@@ -366,7 +366,7 @@ final class AppModel {
         guard isDemo else { return }
         recent = demo.recent
         thumbnails = demo.thumbnails
-        clipboardPath = demo.onClipboard?.url.path
+        copiedPath = demo.copied?.url.path
         autoCopy = demo.autoCopy
         todayCount = demo.todayCount
         now = demo.now

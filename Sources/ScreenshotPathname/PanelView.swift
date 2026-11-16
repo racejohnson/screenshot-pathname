@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The panel: the clipboard bar, the recent screenshots, the folder, the switches and a
+/// The panel: the path bar, the recent screenshots, the folder, the switches and a
 /// quiet footer. Its sizes are Audio Priority's, so the two panels read as one family.
 struct PanelView: View {
     let model: AppModel
@@ -17,7 +17,7 @@ struct PanelView: View {
                 Banner(text: "Auto Copy is off. Click a screenshot to copy its path.")
             }
 
-            ClipboardBar(model: model)
+            PathBar(model: model)
                 .padding(.bottom, 6)
 
             SectionHeader(title: "Recent", hint: "click to copy its path")
@@ -67,7 +67,7 @@ struct PanelView: View {
 
 extension Color {
     /// The aqua of the app icon's slash, deep enough to carry white text; brighter in dark mode.
-    static let onClipboard = dynamic(light: 0x0B84B0, dark: 0x1FA3D4)
+    static let copied = dynamic(light: 0x0B84B0, dark: 0x1FA3D4)
 
     private static func dynamic(light: Int, dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -233,18 +233,18 @@ private struct Footer: View {
     }
 }
 
-// MARK: Clipboard bar
+// MARK: Path bar
 
-/// The capsule at the top, where Audio Priority has its level sliders. It holds the path
-/// that is on the clipboard, filled white as a slider at full is; when no recent
-/// screenshot is on the clipboard it offers the newest one instead.
-private struct ClipboardBar: View {
+/// The capsule at the top, where Audio Priority has its level sliders. It offers the
+/// newest screenshot's path; after a copy it holds the path that was copied, filled white
+/// as a slider at full is, until the panel is next opened.
+private struct PathBar: View {
     let model: AppModel
     @State private var isHovering = false
 
     var body: some View {
         let screenshot = model.featured
-        let isFilled = screenshot.map(model.isOnClipboard) ?? false
+        let isFilled = screenshot.map(model.isCopied) ?? false
         let path = screenshot.map { ScreenshotFolder.displayPath($0.url) }
         HStack(spacing: 8) {
             Image(systemName: screenshot == nil ? "photo" : isFilled ? "checkmark" : "doc.on.clipboard")
@@ -275,9 +275,9 @@ private struct ClipboardBar: View {
             if let screenshot { withAnimation(Motion.glide) { model.copy(screenshot) } }
         }
         // The path in full, since it is cut short in the bar.
-        .help(screenshot.map { isFilled ? "On your clipboard: \($0.url.path)" : "Click to copy \($0.url.path)" } ?? "")
+        .help(screenshot.map { isFilled ? "Copied: \($0.url.path)" : "Click to copy \($0.url.path)" } ?? "")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(screenshot.map { "\(isFilled ? "On your clipboard" : "Copy path"), \($0.url.lastPathComponent)" } ?? "No screenshots yet")
+        .accessibilityLabel(screenshot.map { "\(isFilled ? "Copied" : "Copy path"), \($0.url.lastPathComponent)" } ?? "No screenshots yet")
         .accessibilityAddTraits(screenshot == nil ? [] : .isButton)
     }
 }
@@ -294,7 +294,7 @@ private struct ScreenshotRow: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let isCurrent = model.isOnClipboard(screenshot)
+        let isCurrent = model.isCopied(screenshot)
         let when = Screenshot.when(screenshot.created, now: model.now)
         HStack(spacing: 8) {
             thumbnail(isCurrent: isCurrent)
@@ -322,7 +322,7 @@ private struct ScreenshotRow: View {
         .frame(height: Self.height)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isCurrent ? AnyShapeStyle(Color.onClipboard) : AnyShapeStyle(.primary.opacity(isHovering || isFocused ? 0.055 : 0)))
+                .fill(isCurrent ? AnyShapeStyle(Color.copied) : AnyShapeStyle(.primary.opacity(isHovering || isFocused ? 0.055 : 0)))
         )
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
@@ -331,7 +331,7 @@ private struct ScreenshotRow: View {
             isFocused = false
             withAnimation(Motion.glide) { model.copy(screenshot) }
         }
-        .help(isCurrent ? "On your clipboard: \(screenshot.url.path)" : "Click to copy \(screenshot.url.path)")
+        .help(isCurrent ? "Copied: \(screenshot.url.path)" : "Click to copy \(screenshot.url.path)")
         .contextMenu {
             Button("Copy Path") { model.copy(screenshot) }
             Button("Show in Finder") { model.showInFinder(screenshot) }
@@ -346,7 +346,7 @@ private struct ScreenshotRow: View {
             return .handled
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(when), \(screenshot.url.lastPathComponent)\(isCurrent ? ", on your clipboard" : "")")
+        .accessibilityLabel("\(when), \(screenshot.url.lastPathComponent)\(isCurrent ? ", copied" : "")")
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: "Show in Finder") { model.showInFinder(screenshot) }
     }

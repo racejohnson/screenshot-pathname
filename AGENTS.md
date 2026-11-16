@@ -23,7 +23,7 @@ Sources/ScreenshotPathname/
 ├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, login item
 ├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy); a click toggles the panel
 ├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
-├── PanelView.swift              # the panel: clipboard bar, recent rows, folder, switches, footer
+├── PanelView.swift              # the panel: path bar, recent rows, folder, switches, footer
 ├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots
 ├── ScreenshotFolder.swift       # which folder: custom path or macOS screencapture location (pure resolve)
 ├── Screenshot.swift             # a screenshot; what counts as a new one and its time label (pure rules); listing
@@ -36,12 +36,12 @@ Resources/
 
 The model re-resolves the folder every 5 s and restarts the watcher only when the folder or its availability changes. New screenshots are copied 0.4 s after detection so capture tools finish first.
 
-The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac). Each time it opens, the model lists the folder again and reads the clipboard, so the filled row is the one whose path is really there. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
+The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. A copy fills that screenshot's row and the bar at the top; the fill is cleared the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
 
 ## Conventions
 
 - One `@Observable` model, no Combine, no protocols for single implementations. AppKit owns the status item and panel; SwiftUI draws the panel's content.
-- Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.onClipboard` is the screenshot on the clipboard.
+- Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.copied` is the screenshot whose path was just copied.
 - Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`) and test them with Swift Testing.
 - Log with `os.Logger` (subsystem = bundle ID), never `print`. No force unwraps.
 - Comments only where a reader needs the why.

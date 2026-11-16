@@ -33,8 +33,8 @@ enum ReadmePictures {
             renderer.scale = 3
             thumbnails[screenshot.id] = renderer.nsImage
         }
-        func demo(onClipboard: Screenshot?, autoCopy: Bool = true) -> AppModel.Demo {
-            AppModel.Demo(recent: recent, thumbnails: thumbnails, onClipboard: onClipboard, autoCopy: autoCopy, todayCount: 6, now: now)
+        func demo(copied: Screenshot?, autoCopy: Bool = true) -> AppModel.Demo {
+            AppModel.Demo(recent: recent, thumbnails: thumbnails, copied: copied, autoCopy: autoCopy, todayCount: 6, now: now)
         }
 
         var shots: [Shot] = []
@@ -44,14 +44,14 @@ enum ReadmePictures {
             shots.append(Shot(panel: image, size: rep.size, face: face, isDark: dark))
         }
 
-        // 1. A screenshot was just taken: its path is on the clipboard.
-        model.show(demo(onClipboard: recent[0]))
+        // 1. A screenshot was taken with the panel open: its path was just copied.
+        model.show(demo(copied: recent[0]))
         shoot(dark: false)
-        // 2. An older one was clicked, and its path took the clipboard.
-        model.show(demo(onClipboard: recent[2]))
+        // 2. An older one was clicked, and its path was copied instead.
+        model.show(demo(copied: recent[2]))
         shoot(dark: false)
         // 3. Auto Copy off, in dark mode.
-        model.show(demo(onClipboard: nil, autoCopy: false))
+        model.show(demo(copied: nil, autoCopy: false))
         shoot(dark: true)
 
         save(hero(shots), to: folder.appendingPathComponent("panel.png"))

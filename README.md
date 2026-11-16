@@ -19,7 +19,7 @@ AI tools like Claude Code and Codex can look at a screenshot if you give them it
 Screenshot Pathname does it for you. It sits in your menu bar, and whenever you take a screenshot it copies the file's full path to your clipboard. Paste it into a terminal, a chat or anywhere else that takes a path.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken with its path on the clipboard, an older screenshot picked from the list, and Auto Copy turned off, in dark mode">
+  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, an older screenshot picked from the list, and Auto Copy turned off, in dark mode">
 </p>
 
 - **Nothing to remember.** Take screenshots the way you already do; the path is ready to paste half a second later.
@@ -46,8 +46,8 @@ This builds the app, puts it in your **Applications** folder and opens it. To up
 
 Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it.
 
-- **The bar at the top** shows the path that's on your clipboard. If you've copied something else since, it shows your newest screenshot; click it to copy that path again.
-- **Recent**: your last four screenshots. Click one to copy its path. The one on your clipboard is filled in. Right-click one to show it in Finder.
+- **The bar at the top** shows your newest screenshot's path. Click it to copy that path again.
+- **Recent**: your last four screenshots. Click one to copy its path. The one you copied stays filled in until you close the panel. Right-click one to show it in Finder.
 - **The folder** being watched. Click **Change** to choose a different one, go back to the macOS screenshot location, or show it in Finder.
 - **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots are left alone, and you can still click one to copy its path.
 - **Notify on Copy**: also show a notification each time a path is copied. Off by default.
