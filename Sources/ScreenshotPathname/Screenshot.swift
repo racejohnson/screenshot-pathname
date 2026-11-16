@@ -1,8 +1,13 @@
 import CoreServices
 import Foundation
 
-/// What counts as a screenshot, kept pure so every clause is unit tested.
-enum Screenshot {
+/// A screenshot file, and the rules for what counts as one, kept pure so every clause is unit tested.
+struct Screenshot: Identifiable, Equatable {
+    let url: URL
+    let created: Date
+
+    var id: String { url.path }
+
     static let extensions: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "tiff", "tif", "gif"]
 
     /// Moving or renaming an older file into the folder is not a new capture.
@@ -36,8 +41,8 @@ enum Screenshot {
             && now.timeIntervalSince(created) < maxAge
     }
 
-    /// The most recently created screenshot in `folder`: one directory listing.
-    static func newest(in folder: URL) -> URL? {
+    /// Every screenshot in `folder`, newest first: one directory listing.
+    static func list(in folder: URL) -> [Screenshot] {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: folder,
             includingPropertiesForKeys: [.creationDateKey],
@@ -45,15 +50,24 @@ enum Screenshot {
         )) ?? []
         return files
             .filter { isImage(named: $0.lastPathComponent) }
-            .map { ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast) }
-            .max { $0.1 < $1.1 }?
-            .0
+            .map { Screenshot(url: $0, created: (try? $0.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast) }
+            .sorted { $0.created > $1.created }
     }
 
-    /// Shortens long names in the middle so the date and extension stay visible.
-    static func truncated(_ name: String, limit: Int = 40) -> String {
-        guard name.count > limit else { return name }
-        let tail = limit / 2
-        return name.prefix(limit - tail - 1) + "…" + name.suffix(tail)
+    /// When a screenshot was taken, as its row says it: "Just now", "5 minutes ago", then the
+    /// time of day, with "Yesterday" or the date in front once it is no longer today.
+    static func when(_ created: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let seconds = now.timeIntervalSince(created)
+        if seconds < 60 { return "Just now" }
+        if seconds < 3600 {
+            let minutes = Int(seconds / 60)
+            return minutes == 1 ? "1 minute ago" : "\(minutes) minutes ago"
+        }
+        let time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        if calendar.isDate(created, inSameDayAs: now) { return created.formatted(time) }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(created, inSameDayAs: yesterday) {
+            return "Yesterday, \(created.formatted(time))"
+        }
+        return created.formatted(time.month(.abbreviated).day())
     }
 }

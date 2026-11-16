@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  macOS 14 or later &nbsp;·&nbsp; Free and open source
+  macOS 26 or later &nbsp;·&nbsp; Free and open source
 </p>
 
 ---
@@ -19,19 +19,20 @@ AI tools like Claude Code and Codex can look at a screenshot if you give them it
 Screenshot Pathname does it for you. It sits in your menu bar, and whenever you take a screenshot it copies the file's full path to your clipboard. Paste it into a terminal, a chat or anywhere else that takes a path.
 
 <p align="center">
-  <img src="docs/menu.png" width="544" alt="The Screenshot Pathname menu, open from its icon in the menu bar">
+  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken with its path on the clipboard, an older screenshot picked from the list, and Auto Copy turned off, in dark mode">
 </p>
 
 - **Nothing to remember.** Take screenshots the way you already do; the path is ready to paste half a second later.
 - **Works with your screenshot app.** macOS screenshots, and apps like CleanShot X, as long as they save to the same folder.
+- **Go back for an older one.** The panel lists your last four screenshots with a small picture of each. Click one and its path is on your clipboard.
 - **Follows your screenshot folder.** It watches wherever macOS saves screenshots, or a folder you pick.
 - **Only new screenshots.** Renaming or moving an old file into the folder won't replace what's on your clipboard.
-- **Private.** No account, no tracking, and it never connects to the internet. It doesn't open your images, only notices new files.
+- **Private.** No account, no tracking, and it never connects to the internet. Your screenshots never leave your Mac.
 - **Small and native.** Made for macOS, on Apple silicon and Intel Macs.
 
 ## Install
 
-You need macOS 14 or later and [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later (free from the App Store). In Terminal, run:
+You need macOS 26 or later and [Xcode](https://apps.apple.com/app/xcode/id497799835) 26 or later (free from the App Store). In Terminal, run:
 
 ```bash
 git clone https://github.com/racejohnson/screenshot-pathname.git
@@ -43,20 +44,22 @@ This builds the app, puts it in your **Applications** folder and opens it. To up
 
 ## Use it
 
-Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon for:
+Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it.
 
-- **Copy New Screenshot Paths**: the on/off switch. Uncheck it to pause.
-- **Latest**: your newest screenshot. Click it to copy its path again.
-- **Folder**: the folder being watched. Choose a different one, go back to the macOS screenshot location, or show it in Finder.
+- **The bar at the top** shows the path that's on your clipboard. If you've copied something else since, it shows your newest screenshot; click it to copy that path again.
+- **Recent**: your last four screenshots. Click one to copy its path. The one on your clipboard is filled in. Right-click one to show it in Finder.
+- **The folder** being watched. Click **Change** to choose a different one, go back to the macOS screenshot location, or show it in Finder.
+- **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots are left alone, and you can still click one to copy its path.
 - **Notify on Copy**: also show a notification each time a path is copied. Off by default.
-- **Open at Login**: start Screenshot Pathname when you log in.
+- **Open at Login**: start Screenshot Pathname when you log in. On by default.
+- **Quit**.
 
-The icon looks like <img src="docs/icon-on.png" height="20" alt="the crop-marks-and-slash icon"> while it's copying paths and dims its slash to <img src="docs/icon-off.png" height="20" alt="the icon with a dimmed slash"> while it's paused.
+The icon looks like <img src="docs/icon-on.png" height="20" alt="the crop-marks-and-slash icon"> while Auto Copy is on and dims its slash to <img src="docs/icon-off.png" height="20" alt="the icon with a dimmed slash"> while it's off.
 
 ## Questions
 
 **Which folder does it watch?**
-The one macOS saves screenshots to: your Desktop, unless you've changed it. To change it, press Shift-Command-5, click **Options**, and choose a location; Screenshot Pathname follows within a few seconds. If you use another screenshot app, point it at the same folder, or choose its folder from the **Folder** menu.
+The one macOS saves screenshots to: your Desktop, unless you've changed it. To change it, press Shift-Command-5, click **Options**, and choose a location; Screenshot Pathname follows within a few seconds. If you use another screenshot app, point it at the same folder, or open the panel, click **Change** and choose its folder.
 
 **What counts as a new screenshot?**
 An image (PNG, JPEG, HEIC, TIFF or GIF) that appears directly in the folder. Screen recordings, files in subfolders, and older files you rename or move in are ignored.
@@ -65,7 +68,7 @@ An image (PNG, JPEG, HEIC, TIFF or GIF) that appears directly in the folder. Scr
 macOS screenshot names contain spaces, so put quotes around the path: `open "/Users/you/Desktop/Screenshot 2026-11-08 at 3.24.21 PM.png"`. AI tools like Claude Code take the path as it is.
 
 **Notifications don't appear.**
-Open System Settings > Notifications > Screenshot Pathname and turn on **Allow notifications**. If the app isn't listed there, quit and reopen it with **Notify on Copy** checked, and choose **Allow** when macOS asks.
+Open System Settings > Notifications > Screenshot Pathname and turn on **Allow notifications**. If the app isn't listed there, quit and reopen it with **Notify on Copy** turned on, and choose **Allow** when macOS asks.
 
 **Notifications show a blank icon.**
 macOS can hold on to an old copy of the app's icon. Clear its icon cache in Terminal, then try again:
@@ -76,7 +79,7 @@ killall NotificationCenter
 ```
 
 **How do I uninstall it?**
-Click the menu bar icon, choose **Quit Screenshot Pathname**, and drag the app from Applications to the Trash.
+Click the menu bar icon, click **Quit**, and drag the app from Applications to the Trash.
 
 ## For developers
 
@@ -85,6 +88,7 @@ It's a Swift package; there's no Xcode project.
 ```bash
 swift test                   # run the tests
 ./scripts/build-app.sh       # build/Screenshot Pathname.app
+./scripts/readme-pictures.sh # redraw this page's pictures in docs/
 ./scripts/icon-preview.sh    # render the app icon in every appearance
 ```
 

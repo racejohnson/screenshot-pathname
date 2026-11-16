@@ -70,17 +70,7 @@ import Testing
             kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemIsDir)))
     }
 
-    @Test func truncatesLongNamesInTheMiddle() {
-        let name = "CleanShot 2026-11-08 at 10.11.12 AM@2x-beautified.png"
-        let short = Screenshot.truncated(name)
-        #expect(short.count == 40)
-        #expect(short.hasPrefix("CleanShot 2026"))
-        #expect(short.hasSuffix("beautified.png"))
-        #expect(short.contains("…"))
-        #expect(Screenshot.truncated("Short.png") == "Short.png")
-    }
-
-    @Test func findsNewestImage() throws {
+    @Test func listsImagesNewestFirst() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ScreenshotPathnameTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -92,7 +82,28 @@ import Testing
             try FileManager.default.setAttributes(
                 [.creationDate: Date(timeIntervalSinceNow: Double(index * 60))], ofItemAtPath: url.path)
         }
-        #expect(Screenshot.newest(in: directory)?.lastPathComponent == "b.jpg")
-        #expect(Screenshot.newest(in: directory.appendingPathComponent("missing")) == nil)
+        #expect(Screenshot.list(in: directory).map(\.url.lastPathComponent) == ["b.jpg", "a.png"])
+        #expect(Screenshot.list(in: directory.appendingPathComponent("missing")).isEmpty)
+    }
+
+    @Test func saysWhenAScreenshotWasTaken() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let locale = Locale(identifier: "en_US")
+        // 15 Nov 2026, 3:24 PM.
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 15, minute: 24)))
+        func when(_ ago: TimeInterval) -> String {
+            // The time of day is written with a narrow no-break space before AM and PM.
+            Screenshot.when(now.addingTimeInterval(-ago), now: now, calendar: calendar, locale: locale)
+                .replacingOccurrences(of: "\u{202F}", with: " ")
+        }
+        #expect(when(0) == "Just now")
+        #expect(when(59) == "Just now")
+        #expect(when(60) == "1 minute ago")
+        #expect(when(5 * 60 + 30) == "5 minutes ago")
+        #expect(when(3600) == "2:24 PM")
+        #expect(when(15 * 3600) == "12:24 AM")
+        #expect(when(16 * 3600) == "Yesterday, 11:24 PM")
+        #expect(when(3 * 86400) == "Nov 12 at 3:24 PM")
     }
 }

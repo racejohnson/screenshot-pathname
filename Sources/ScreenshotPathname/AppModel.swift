@@ -1,39 +1,58 @@
 import AppKit
 import Observation
 import os
+import QuickLookThumbnailing
 import ServiceManagement
 import UserNotifications
 
-private let log = Logger(subsystem: "com.racejohnson.ScreenshotPathname", category: "app")
+private let bundleID = "com.racejohnson.ScreenshotPathname"
+private let log = Logger(subsystem: bundleID, category: "app")
 
 @MainActor
 @Observable
 final class AppModel {
+    /// How many screenshots the panel lists.
+    static let recentLimit = 4
+
     var autoCopy: Bool {
-        didSet { defaults.set(autoCopy, forKey: Keys.autoCopy) }
+        didSet { if !isDemo { defaults.set(autoCopy, forKey: Keys.autoCopy) } }
     }
 
     var notifyOnCopy: Bool {
         didSet {
+            guard !isDemo else { return }
             defaults.set(notifyOnCopy, forKey: Keys.notifyOnCopy)
             if notifyOnCopy, !oldValue { Task { await checkNotificationPermission(userTurnedOn: true) } }
         }
     }
 
     private var customFolderPath: String? {
-        didSet { defaults.set(customFolderPath, forKey: Keys.customFolderPath) }
+        didSet { if !isDemo { defaults.set(customFolderPath, forKey: Keys.customFolderPath) } }
     }
 
     private(set) var folder: URL
     private(set) var folderAvailable = false
-    private(set) var latest: URL?
+    /// The newest screenshots in the folder, newest first.
+    private(set) var recent: [Screenshot] = []
+    private(set) var todayCount = 0
+    /// Small pictures of `recent`, by path. Made on this Mac by Quick Look.
+    private(set) var thumbnails: [String: NSImage] = [:]
+    /// The path of the recent screenshot that is on the clipboard, as last checked.
+    private(set) var clipboardPath: String?
+    /// The moment the rows' "5 minutes ago" is measured from.
+    private(set) var now = Date()
     private(set) var justCopied = false
     private(set) var opensAtLogin = false
+
+    /// Draws the README's pictures: made-up screenshots, and nothing outside the app is
+    /// read or changed (no folder, clipboard, settings, login item or notifications).
+    let isDemo: Bool
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var copyTask: Task<Void, Never>?
     @ObservationIgnored private var feedbackTask: Task<Void, Never>?
+    @ObservationIgnored private var loadingThumbnails: Set<String> = []
     @ObservationIgnored private let notificationPresenter = NotificationPresenter()
 
     private enum Keys {
@@ -43,7 +62,18 @@ final class AppModel {
         static let openAtLogin = "openAtLogin"
     }
 
-    init() {
+    init(isDemo: Bool = false) {
+        self.isDemo = isDemo
+        guard !isDemo else {
+            autoCopy = true
+            notifyOnCopy = false
+            folder = URL(fileURLWithPath: NSHomeDirectory() + "/Screenshots", isDirectory: true)
+            folderAvailable = true
+            return
+        }
+
+        // Read before anything below saves a setting.
+        let isNewInstall = defaults.persistentDomain(forName: bundleID) == nil
         defaults.register(defaults: [Keys.autoCopy: true, Keys.notifyOnCopy: false])
         // Left over from version 1: its login choice moves to the new key, and the folder is
         // now a plain path because the app is not sandboxed.
@@ -52,6 +82,11 @@ final class AppModel {
         }
         defaults.removeObject(forKey: "startAtLoginEnabled")
         defaults.removeObject(forKey: "selectedFolderBookmarkData")
+        // A new install opens at login. One that already has settings was never asked, so it
+        // stays as it is; either way the answer is recorded, and this runs once.
+        if defaults.object(forKey: Keys.openAtLogin) == nil {
+            defaults.set(isNewInstall || SMAppService.mainApp.status == .enabled, forKey: Keys.openAtLogin)
+        }
 
         autoCopy = defaults.bool(forKey: Keys.autoCopy)
         notifyOnCopy = defaults.bool(forKey: Keys.notifyOnCopy)
@@ -95,6 +130,10 @@ final class AppModel {
         NSWorkspace.shared.open(folder)
     }
 
+    func showInFinder(_ screenshot: Screenshot) {
+        NSWorkspace.shared.activateFileViewerSelecting([screenshot.url])
+    }
+
     /// The macOS location can change at any time (Cmd-Shift-5 > Options) and drives come and
     /// go, so re-read both every few seconds; the watcher restarts only when something changed.
     private func pollForChanges() async {
@@ -105,21 +144,25 @@ final class AppModel {
     }
 
     private func refresh() {
+        guard !isDemo else { return }
         let loginEnabled = SMAppService.mainApp.status == .enabled
         // Turned off in System Settings while running: that is the user's choice now.
         if opensAtLogin, !loginEnabled { defaults.set(false, forKey: Keys.openAtLogin) }
         opensAtLogin = loginEnabled
-        forgetLatestIfDeleted()
 
         let resolved = ScreenshotFolder.current(custom: customFolderPath)
         let available = ScreenshotFolder.isDirectory(resolved)
-        guard resolved != folder || available != folderAvailable else { return }
+        guard resolved != folder || available != folderAvailable else {
+            // Screenshots are often deleted right after capture; the next newest takes the row.
+            if recent.contains(where: { !FileManager.default.fileExists(atPath: $0.url.path) }) { rescan() }
+            return
+        }
 
         folder = resolved
         folderAvailable = available
         watchTask?.cancel()
         watchTask = nil
-        latest = available ? Screenshot.newest(in: resolved) : nil
+        rescan()
         guard available else {
             log.notice("Folder unavailable: \(resolved.path, privacy: .public)")
             return
@@ -134,44 +177,98 @@ final class AppModel {
         }
     }
 
-    /// Screenshots are often deleted right after capture; fall back to the next newest.
-    private func forgetLatestIfDeleted() {
-        guard let latest, !FileManager.default.fileExists(atPath: latest.path) else { return }
-        self.latest = folderAvailable ? Screenshot.newest(in: folder) : nil
+    // MARK: Recent screenshots
+
+    /// The panel's top bar: the screenshot on the clipboard, or else the newest, ready to copy.
+    var featured: Screenshot? {
+        recent.first { $0.url.path == clipboardPath } ?? recent.first
+    }
+
+    func isOnClipboard(_ screenshot: Screenshot) -> Bool {
+        screenshot.url.path == clipboardPath
+    }
+
+    /// The list is only as fresh as the last look, and the clipboard may have moved on since
+    /// the last copy, so both are read again each time the panel opens.
+    func panelDidOpen() {
+        guard !isDemo else { return }
+        rescan()
+        let onClipboard = NSPasteboard.general.string(forType: .string)
+        clipboardPath = recent.map(\.url.path).first { $0 == onClipboard }
+    }
+
+    private func rescan() {
+        now = Date()
+        let all = folderAvailable ? Screenshot.list(in: folder) : []
+        recent = Array(all.prefix(Self.recentLimit))
+        todayCount = all.count { Calendar.current.isDate($0.created, inSameDayAs: now) }
+        thumbnails = thumbnails.filter { path, _ in recent.contains { $0.id == path } }
+        loadThumbnails()
+    }
+
+    private func loadThumbnails() {
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        for screenshot in recent where thumbnails[screenshot.id] == nil && !loadingThumbnails.contains(screenshot.id) {
+            loadingThumbnails.insert(screenshot.id)
+            Task {
+                let image = await Self.thumbnail(of: screenshot.url, scale: scale)
+                // A failure (the file is still being written) is tried again at the next look.
+                loadingThumbnails.remove(screenshot.id)
+                if let image, recent.contains(screenshot) {
+                    thumbnails[screenshot.id] = NSImage(cgImage: image, size: .zero)
+                }
+            }
+        }
+    }
+
+    /// Larger than the row's 38 × 26 pt picture, so a tall or wide screenshot still fills it.
+    private nonisolated static func thumbnail(of url: URL, scale: CGFloat) async -> CGImage? {
+        let request = QLThumbnailGenerator.Request(
+            fileAt: url, size: CGSize(width: 80, height: 80), scale: scale, representationTypes: .thumbnail
+        )
+        return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
     }
 
     // MARK: Copying
 
     /// Files that land together (one per display) settle on the newest with a single copy.
     private func handleNewScreenshot(_ url: URL) {
-        latest = url
+        rescan()
         copyTask?.cancel()
         copyTask = Task {
             // Let the capture tool finish writing the file and its own clipboard work first.
             try? await Task.sleep(for: .seconds(0.4))
-            guard !Task.isCancelled, autoCopy, FileManager.default.fileExists(atPath: url.path) else { return }
-            copy(url)
+            guard !Task.isCancelled else { return }
+            loadThumbnails()
+            guard autoCopy, FileManager.default.fileExists(atPath: url.path) else { return }
+            // FSEvents reports the real path; copy the path as the folder spells it, which
+            // is the one the list shows.
+            copy(recent.first { $0.url.lastPathComponent == url.lastPathComponent }?.url ?? url)
         }
     }
 
-    func copyLatest() {
-        forgetLatestIfDeleted()
-        if let latest { copy(latest) }
+    func copy(_ screenshot: Screenshot) {
+        guard isDemo || FileManager.default.fileExists(atPath: screenshot.url.path) else {
+            rescan()
+            return
+        }
+        copy(screenshot.url)
     }
 
     private func copy(_ url: URL) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(url.path, forType: .string)
-        log.info("Copied \(url.lastPathComponent, privacy: .public)")
-
+        clipboardPath = url.path
         justCopied = true
         feedbackTask?.cancel()
         feedbackTask = Task {
             try? await Task.sleep(for: .seconds(1.5))
             if !Task.isCancelled { justCopied = false }
         }
+        guard !isDemo else { return }
 
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(url.path, forType: .string)
+        log.info("Copied \(url.lastPathComponent, privacy: .public)")
         if notifyOnCopy { postNotification(for: url) }
     }
 
@@ -232,6 +329,10 @@ final class AppModel {
     }
 
     func setOpensAtLogin(_ enabled: Bool) {
+        guard !isDemo else {
+            opensAtLogin = enabled
+            return
+        }
         defaults.set(enabled, forKey: Keys.openAtLogin)
         let service = SMAppService.mainApp
         do {
@@ -247,6 +348,29 @@ final class AppModel {
             SMAppService.openSystemSettingsLoginItems()
         }
         opensAtLogin = service.status == .enabled
+    }
+
+    // MARK: README pictures
+
+    /// One made-up state for the README's pictures.
+    struct Demo {
+        var recent: [Screenshot]
+        var thumbnails: [String: NSImage]
+        var onClipboard: Screenshot?
+        var autoCopy = true
+        var todayCount: Int
+        var now: Date
+    }
+
+    func show(_ demo: Demo) {
+        guard isDemo else { return }
+        recent = demo.recent
+        thumbnails = demo.thumbnails
+        clipboardPath = demo.onClipboard?.url.path
+        autoCopy = demo.autoCopy
+        todayCount = demo.todayCount
+        now = demo.now
+        opensAtLogin = true
     }
 }
 

@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 14+) that copies the POSIX path of each new screenshot to the clipboard. SwiftPM only, no Xcode project. Bundle ID `com.racejohnson.ScreenshotPathname` (keep it: it carries the owner's defaults, login item and notification permission).
+Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 26+) that copies the POSIX path of each new screenshot to the clipboard. Its panel is the Control Center–style one DayNight and Audio Priority use (`~/Projects/daynight-menubar-app`, `~/Projects/audio-priority-menubar-app`); keep the three in step. SwiftPM only, no Xcode project. Bundle ID `com.racejohnson.ScreenshotPathname` (keep it: it carries the owner's defaults, login item and notification permission).
 
 ## Commands
 
@@ -10,7 +10,7 @@ Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 14+) that copies the
 - **Test**: `swift test` (single suite: `swift test --filter ScreenshotTests`)
 - **Build app**: `scripts/build-app.sh` → `build/Screenshot Pathname.app` (universal release; `--debug` for a native debug build). Signs with the first Developer ID or Apple Development identity in the keychain, else ad-hoc; `SIGN_IDENTITY` overrides. It also records the real SDK version so macOS doesn't run the app in compatibility mode.
 - **Install**: `scripts/install.sh` (builds, moves the bundle to `/Applications/Screenshot Pathname.app`, relaunches)
-- **README images**: `docs/` (icon, menu screenshot, menu bar states). Retake them when the icon or menu changes.
+- **README images**: `scripts/readme-pictures.sh` redraws `docs/panel.png`, `icon-on.png` and `icon-off.png` from made-up screenshots (`--readme <folder>`; safe beside the installed app). Run it when the panel or menu bar icon changes. `docs/icon.png` is the app icon.
 - **Icon preview**: `scripts/icon-preview.sh` (renders `AppIcon.icon` in every appearance and at Finder sizes into `build/icon-preview/`)
 
 Don't launch a second copy while the installed app runs: both would copy paths.
@@ -19,10 +19,14 @@ Don't launch a second copy while the installed app runs: both would copy paths.
 
 ```
 Sources/ScreenshotPathname/
-├── ScreenshotPathnameApp.swift  # @main, MenuBarExtra (.menu style), menu and icon
-├── AppModel.swift               # @MainActor @Observable state: settings, watching, copying, login item
+├── Main.swift                   # @main, AppDelegate: the real app, or --readme
+├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, login item
+├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy); a click toggles the panel
+├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
+├── PanelView.swift              # the panel: clipboard bar, recent rows, folder, switches, footer
+├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots
 ├── ScreenshotFolder.swift       # which folder: custom path or macOS screencapture location (pure resolve)
-├── Screenshot.swift             # what counts as a new screenshot (pure rule), newest-file scan
+├── Screenshot.swift             # a screenshot; what counts as a new one and its time label (pure rules); listing
 └── ScreenshotWatcher.swift      # FSEvents stream → AsyncStream<URL>
 Resources/
 ├── Info.plist                   # real values, copied as-is into the bundle
@@ -32,10 +36,13 @@ Resources/
 
 The model re-resolves the folder every 5 s and restarts the watcher only when the folder or its availability changes. New screenshots are copied 0.4 s after detection so capture tools finish first.
 
+The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac). Each time it opens, the model lists the folder again and reads the clipboard, so the filled row is the one whose path is really there. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
+
 ## Conventions
 
-- One `@Observable` model, no Combine, no AppDelegate, no protocols for single implementations.
-- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`) and test them with Swift Testing.
+- One `@Observable` model, no Combine, no protocols for single implementations. AppKit owns the status item and panel; SwiftUI draws the panel's content.
+- Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.onClipboard` is the screenshot on the clipboard.
+- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`) and test them with Swift Testing.
 - Log with `os.Logger` (subsystem = bundle ID), never `print`. No force unwraps.
 - Comments only where a reader needs the why.
-- UserDefaults keys: `autoCopyEnabled`, `notifyOnCopy`, `customFolderPath`, `openAtLogin` (the login choice, restored at launch if macOS drops the registration after a rebuild or move).
+- UserDefaults keys: `autoCopyEnabled`, `notifyOnCopy`, `customFolderPath`, `openAtLogin` (the login choice: on for a new install, restored at launch if macOS drops the registration after a rebuild or move).
