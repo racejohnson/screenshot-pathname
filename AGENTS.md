@@ -26,7 +26,7 @@ Sources/ScreenshotPathname/
 ├── PanelView.swift              # the panel: path bar, recent rows, front window, folder, switches, footer
 ├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots
 ├── FrontDocument.swift          # the file in the front window (Accessibility document attribute; pure rule for its value)
-├── Hotkey.swift                 # ⌃⌥⌘C system-wide (Carbon), copies the front file's path
+├── Hotkey.swift                 # ⌥C system-wide (Carbon), copies the front file's path
 ├── ScreenshotFolder.swift       # which folder: custom path or macOS screencapture location (pure resolve)
 ├── Screenshot.swift             # a screenshot; what counts as a new one and its time label (pure rules); listing
 └── ScreenshotWatcher.swift      # FSEvents stream → AsyncStream<URL>
@@ -40,7 +40,7 @@ The model re-resolves the folder every 5 s and restarts the watcher only when th
 
 The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. A copy fills that screenshot's row and the bar at the top; the fill is cleared the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
 
-The front window's file is copied three ways: ⌃⌥⌘C, an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon. Accessibility access follows the code signature, so an ad-hoc build loses it on every rebuild: `tccutil reset Accessibility com.racejohnson.ScreenshotPathname` clears the stale entry.
+The front window's file is copied three ways: ⌥C (Race uses it many times a day, so it is two keys; it takes ç off that key), an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon. Accessibility access follows the code signature, so an ad-hoc build loses it on every rebuild: `tccutil reset Accessibility com.racejohnson.ScreenshotPathname` clears the stale entry.
 
 ## Conventions
 

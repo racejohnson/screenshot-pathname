@@ -25,7 +25,7 @@ Screenshot Pathname does it for you. It sits in your menu bar, and whenever you 
 - **Nothing to remember.** Take screenshots the way you already do; the path is ready to paste half a second later.
 - **Works with your screenshot app.** macOS screenshots, and apps like CleanShot X, as long as they save to the same folder.
 - **Go back for an older one.** The panel lists your last four screenshots with a small picture of each. Click one and its path is on your clipboard.
-- **Any open file, too.** Press Control-Option-Command-C and the path of the file in the window you're working in is on your clipboard.
+- **Any open file, too.** Press Option-C and the path of the file in the window you're working in is on your clipboard.
 - **Follows your screenshot folder.** It watches wherever macOS saves screenshots, or a folder you pick.
 - **Only new screenshots.** Renaming or moving an old file into the folder won't replace what's on your clipboard.
 - **Private.** No account, no tracking, and it never connects to the internet. Your screenshots never leave your Mac.
@@ -63,11 +63,13 @@ From the keyboard: Tab moves between screenshots, Return copies one's path, and 
 
 Screenshot Pathname can also copy the path of the file open in the front window: a PDF in Preview, a document in your editor.
 
-- Press **Control-Option-Command-C** in any app, or
+- Press **Option-C** in any app, or
 - hold **Option** and click the menu-bar icon, or
 - open the panel and click the row under **Front Window**, which shows the file it found.
 
 The icon flashes a ✓ when the path is copied. It flashes an ✕, and leaves your clipboard alone, when the window has no saved file: an unsaved document, a web page, or no window at all.
+
+While Screenshot Pathname is running, Option-C no longer types ç; press and hold C for that.
 
 The first time, macOS asks you to allow Screenshot Pathname under **Accessibility**. That is how one app is allowed to ask another which file its window shows. Screenshot Pathname reads nothing else from the window.
 

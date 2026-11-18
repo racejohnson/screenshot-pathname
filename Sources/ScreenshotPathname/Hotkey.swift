@@ -4,14 +4,15 @@ import os
 /// A system-wide keyboard shortcut, held for as long as this object lives.
 @MainActor
 final class Hotkey {
-    /// ⌃⌥⌘C. Nil when macOS refuses the registration.
+    /// ⌥C, beside ⌘C: one copies the thing, the other its path. It takes ç off that key
+    /// while the app runs. Nil when macOS refuses the registration.
     static func copyDocumentPath(action: @escaping @MainActor () -> Void) -> Hotkey? {
         let hotkey = Hotkey(id: EventHotKeyID(signature: 0x5350_7468, id: 1), action: action) // 'SPth'
-        return hotkey.register(keyCode: kVK_ANSI_C, modifiers: controlKey | optionKey | cmdKey) ? hotkey : nil
+        return hotkey.register(keyCode: kVK_ANSI_C, modifiers: optionKey) ? hotkey : nil
     }
 
-    /// The shortcut as the panel shows it: "⌃⌥⌘C".
-    static let copyDocumentPathLabel = "⌃⌥⌘C"
+    /// The shortcut as the panel shows it: "⌥C".
+    static let copyDocumentPathLabel = "⌥C"
 
     private static let logger = Logger(subsystem: "com.racejohnson.ScreenshotPathname", category: "hotkey")
 
