@@ -51,6 +51,7 @@ Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screensh
 - **Recent**: your last four screenshots. Click one to copy its path. The one you copied stays filled in until you close the panel. Right-click one to show it in Finder.
 - **The folder** being watched. Click **Change** to choose a different one, go back to the macOS screenshot location, or show it in Finder.
 - **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots aren't copied, and you can still click one to copy its path.
+- **File Path Shortcut**: on, Option-C copies the path of the file in the front window. Off, Option-C types ç again, and Option-clicking the icon still copies the path. On by default.
 - **Notify on Copy**: also show a notification each time a path is copied. Off by default.
 - **Open at Login**: start Screenshot Pathname when you log in. On by default.
 - **Quit**.
@@ -69,7 +70,7 @@ Screenshot Pathname can also copy the path of the file open in the front window:
 
 The icon flashes a ✓ when the path is copied. It flashes an ✕, and leaves your clipboard alone, when the window has no saved file: an unsaved document, a web page, or no window at all.
 
-While Screenshot Pathname is running, Option-C no longer types ç; press and hold C for that.
+While the shortcut is on, Option-C no longer types ç; press and hold C for that, or turn off **File Path Shortcut** in the panel.
 
 The first time, macOS asks you to allow Screenshot Pathname under **Accessibility**. That is how one app is allowed to ask another which file its window shows. Screenshot Pathname reads nothing else from the window.
 

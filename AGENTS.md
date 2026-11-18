@@ -20,13 +20,13 @@ Don't launch a second copy while the installed app runs: both would copy paths. 
 ```
 Sources/ScreenshotPathname/
 ├── Main.swift                   # @main, AppDelegate: the real app, or --readme
-├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, login item
+├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, the ⌥C hotkey, login item
 ├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy, ✕ after a miss); a click toggles the panel, an Option-click copies the front file's path
 ├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
 ├── PanelView.swift              # the panel: path bar, recent rows, front window, folder, switches, footer
 ├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots
 ├── FrontDocument.swift          # the file in the front window (Accessibility document attribute; pure rule for its value)
-├── Hotkey.swift                 # ⌥C system-wide (Carbon), copies the front file's path
+├── Hotkey.swift                 # ⌥C system-wide (Carbon); AppModel holds it while File Path Shortcut is on
 ├── ScreenshotFolder.swift       # which folder: custom path or macOS screencapture location (pure resolve)
 ├── Screenshot.swift             # a screenshot; what counts as a new one and its time label (pure rules); listing
 └── ScreenshotWatcher.swift      # FSEvents stream → AsyncStream<URL>
@@ -40,13 +40,13 @@ The model re-resolves the folder every 5 s and restarts the watcher only when th
 
 The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. A copy fills that screenshot's row and the bar at the top; the fill is cleared the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
 
-The front window's file is copied three ways: ⌥C (Race uses it many times a day, so it is two keys; it takes ç off that key), an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon. Accessibility access follows the code signature, so an ad-hoc build loses it on every rebuild: `tccutil reset Accessibility com.racejohnson.ScreenshotPathname` clears the stale entry.
+The front window's file is copied three ways: ⌥C (Race uses it many times a day, so it is two keys; it takes ç off that key, so the File Path Shortcut switch turns it off for people who type ç, and the panel says so when macOS refuses it), an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon. Accessibility access follows the code signature, so an ad-hoc build loses it on every rebuild: `tccutil reset Accessibility com.racejohnson.ScreenshotPathname` clears the stale entry.
 
 ## Conventions
 
 - One `@Observable` model, no Combine, no protocols for single implementations. AppKit owns the status item and panel; SwiftUI draws the panel's content.
 - Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.copied` is the screenshot whose path was just copied.
-- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`, `Screenshot.summary`, `FrontDocument.fileURL`) and test them with Swift Testing.
+- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`, `Screenshot.summary`, `FrontDocument.fileURL`, `StatusItemController.face`) and test them with Swift Testing.
 - Log with `os.Logger` (subsystem = bundle ID), never `print`. No force unwraps.
 - Comments only where a reader needs the why.
-- UserDefaults keys: `autoCopyEnabled`, `notifyOnCopy`, `customFolderPath`, `openAtLogin` (the login choice: on for a new install, restored at launch if macOS drops the registration after a rebuild or move).
+- UserDefaults keys: `autoCopyEnabled`, `notifyOnCopy`, `fileShortcutEnabled`, `customFolderPath`, `openAtLogin` (the login choice: on for a new install, restored at launch if macOS drops the registration after a rebuild or move).

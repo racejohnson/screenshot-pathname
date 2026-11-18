@@ -26,6 +26,19 @@ final class AppModel {
         }
     }
 
+    /// ⌥C copies the front window's file path. A switch, because while the shortcut is held
+    /// that key no longer types ç in any app.
+    var fileShortcut: Bool {
+        didSet {
+            guard !isDemo else { return }
+            defaults.set(fileShortcut, forKey: Keys.fileShortcut)
+            updateHotkey()
+        }
+    }
+
+    /// The shortcut is on but macOS refused it, most likely because another app holds ⌥C.
+    private(set) var fileShortcutUnavailable = false
+
     private var customFolderPath: String? {
         didSet { if !isDemo { defaults.set(customFolderPath, forKey: Keys.customFolderPath) } }
     }
@@ -57,12 +70,14 @@ final class AppModel {
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var copyTask: Task<Void, Never>?
     @ObservationIgnored private var feedbackTask: Task<Void, Never>?
+    @ObservationIgnored private var hotkey: Hotkey?
     @ObservationIgnored private var loadingThumbnails: Set<Screenshot> = []
     @ObservationIgnored private let notificationPresenter = NotificationPresenter()
 
     private enum Keys {
         static let autoCopy = "autoCopyEnabled"
         static let notifyOnCopy = "notifyOnCopy"
+        static let fileShortcut = "fileShortcutEnabled"
         static let customFolderPath = "customFolderPath"
         static let openAtLogin = "openAtLogin"
     }
@@ -72,6 +87,7 @@ final class AppModel {
         guard !isDemo else {
             autoCopy = true
             notifyOnCopy = false
+            fileShortcut = true
             folder = URL(fileURLWithPath: NSHomeDirectory() + "/Screenshots", isDirectory: true)
             folderAvailable = true
             return
@@ -79,7 +95,7 @@ final class AppModel {
 
         // Read before anything below saves a setting.
         let isNewInstall = defaults.persistentDomain(forName: bundleID) == nil
-        defaults.register(defaults: [Keys.autoCopy: true, Keys.notifyOnCopy: false])
+        defaults.register(defaults: [Keys.autoCopy: true, Keys.notifyOnCopy: false, Keys.fileShortcut: true])
         // Left over from version 1: its login choice moves to the new key, and the folder is
         // now a plain path because the app is not sandboxed.
         if let legacy = defaults.object(forKey: "startAtLoginEnabled") as? Bool {
@@ -95,6 +111,7 @@ final class AppModel {
 
         autoCopy = defaults.bool(forKey: Keys.autoCopy)
         notifyOnCopy = defaults.bool(forKey: Keys.notifyOnCopy)
+        fileShortcut = defaults.bool(forKey: Keys.fileShortcut)
         let custom = defaults.string(forKey: Keys.customFolderPath)
         customFolderPath = custom
         folder = ScreenshotFolder.current(custom: custom)
@@ -105,6 +122,7 @@ final class AppModel {
         if notifyOnCopy { Task { await checkNotificationPermission(userTurnedOn: false) } }
 
         restoreLoginItem()
+        updateHotkey()
         refresh()
         Task { await pollForChanges() }
     }
@@ -319,6 +337,19 @@ final class AppModel {
             showFeedback(copied: false)
             FrontDocument.requestAccess()
         }
+    }
+
+    /// Held only while the switch is on. Turning it on again retries a registration macOS refused.
+    private func updateHotkey() {
+        guard fileShortcut else {
+            hotkey = nil
+            fileShortcutUnavailable = false
+            return
+        }
+        guard hotkey == nil else { return }
+        // Weak: the model holds the hotkey, and the hotkey holds this action.
+        hotkey = Hotkey.copyDocumentPath { [weak self] in self?.copyFrontDocument() }
+        fileShortcutUnavailable = hotkey == nil
     }
 
     /// The panel's row: copies what it shows, which was read as the panel opened.

@@ -36,7 +36,12 @@ final class StatusItemController: NSObject {
     }
 
     static func face(of model: AppModel) -> Face {
-        model.justCopied ? .copied : model.justMissed ? .missed : model.autoCopy ? .on : .paused
+        face(copied: model.justCopied, missed: model.justMissed, autoCopy: model.autoCopy)
+    }
+
+    /// A copy's answer outranks the standing state, so the ✓ or ✕ shows even with Auto Copy off.
+    nonisolated static func face(copied: Bool, missed: Bool, autoCopy: Bool) -> Face {
+        copied ? .copied : missed ? .missed : autoCopy ? .on : .paused
     }
 
     static func image(for face: Face) -> NSImage {
@@ -70,6 +75,8 @@ final class StatusItemController: NSObject {
         // A click on a status item does not activate this app, so the user's app is still in front.
         if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
             model.copyFrontDocument()
+            // macOS's request would open under an open panel.
+            if model.frontDocument == .needsAccess { panel.close() }
             return
         }
         panel.toggle(below: sender)

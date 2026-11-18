@@ -11,6 +11,7 @@ struct PanelView: View {
 
     var body: some View {
         @Bindable var model = model
+        let shortcutWorks = model.fileShortcut && !model.fileShortcutUnavailable
         VStack(alignment: .leading, spacing: 0) {
             if !model.folderAvailable {
                 Banner(text: "Can’t find \(ScreenshotFolder.displayPath(model.folder)). Is its drive connected?")
@@ -38,7 +39,10 @@ struct PanelView: View {
             }
             Rule()
 
-            SectionHeader(title: "Front Window", hint: "\(Hotkey.copyDocumentPathLabel) from any app")
+            SectionHeader(
+                title: "Front Window",
+                hint: shortcutWorks ? "\(Hotkey.copyDocumentPathLabel) from any app" : "click to copy its path"
+            )
             DocumentRow(model: model, close: close)
             Rule()
 
@@ -51,6 +55,7 @@ struct PanelView: View {
                     hint: model.autoCopy ? "Each new screenshot’s path is copied" : "You can still copy one from the list",
                     isOn: $model.autoCopy
                 )
+                SwitchRow(title: "File Path Shortcut", hint: fileShortcutHint, isOn: $model.fileShortcut)
                 SwitchRow(title: "Notify on Copy", isOn: $model.notifyOnCopy)
                 SwitchRow(title: "Open at Login", isOn: Binding(get: { model.opensAtLogin }, set: model.setOpensAtLogin))
             }
@@ -65,6 +70,12 @@ struct PanelView: View {
         // The panel takes key focus without activating the app; without this its
         // controls would draw in the inactive (grey) style.
         .environment(\.controlActiveState, .key)
+    }
+
+    private var fileShortcutHint: String {
+        if !model.fileShortcut { return "Option-click the icon still copies it" }
+        if model.fileShortcutUnavailable { return "Another app is using \(Hotkey.copyDocumentPathLabel)" }
+        return "\(Hotkey.copyDocumentPathLabel) copies the front window’s file path"
     }
 }
 

@@ -30,6 +30,12 @@ import Testing
         #expect(path("   ") == nil)
     }
 
+    @Test func rejectsTheRootAlone() {
+        #expect(path("/") == nil)
+        #expect(path("//") == nil)
+        #expect(path("file:///") == nil)
+    }
+
     @Test func acceptsPlainAbsolutePath() {
         #expect(path("/Users/me/Notes/Plan.md") == "/Users/me/Notes/Plan.md")
         #expect(path("/Users/me/My Notes/Plan.md") == "/Users/me/My Notes/Plan.md")

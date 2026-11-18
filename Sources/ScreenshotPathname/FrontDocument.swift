@@ -12,6 +12,8 @@ enum FrontDocument: Equatable {
     case needsAccess
 
     private static let logger = Logger(subsystem: "com.racejohnson.ScreenshotPathname", category: "document")
+    /// A hung app would otherwise block the menu bar for Accessibility's default of about 6 s.
+    private static let messagingTimeout: Float = 0.25
 
     /// Pure rule: the Accessibility document value as a local file URL, or nil.
     /// Apps report a file URL (`file:///Users/me/A%20B.pdf`), sometimes a bare POSIX path;
@@ -20,15 +22,19 @@ enum FrontDocument: Equatable {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
             return nil
         }
+        let path: String
         if value.hasPrefix("/") {
-            return URL(fileURLWithPath: value).standardizedFileURL
+            path = value
+        } else {
+            guard let url = URL(string: value), url.isFileURL else { return nil }
+            // file://localhost/… is this Mac; any other host would be someone else's disk.
+            if let host = url.host(), !host.isEmpty, host.lowercased() != "localhost" { return nil }
+            path = url.path(percentEncoded: false)
         }
-        guard let url = URL(string: value), url.isFileURL else { return nil }
-        // file://localhost/… is this Mac; any other host would be someone else's disk.
-        if let host = url.host(), !host.isEmpty, host.lowercased() != "localhost" { return nil }
-        let path = url.path(percentEncoded: false)
-        guard path.hasPrefix("/"), path != "/" else { return nil }
-        return URL(fileURLWithPath: path).standardizedFileURL
+        let file = URL(fileURLWithPath: path).standardizedFileURL
+        // The root alone names no file, however it is spelled.
+        guard path.hasPrefix("/"), file.path != "/" else { return nil }
+        return file
     }
 
     /// Reads `app`'s focused window, else its main window. Never prompts.
@@ -39,8 +45,7 @@ enum FrontDocument: Equatable {
         }
         let appName = app.localizedName
         let element = AXUIElementCreateApplication(app.processIdentifier)
-        // A hung app would otherwise block the menu bar for AX's default ~6 s.
-        AXUIElementSetMessagingTimeout(element, 0.25)
+        AXUIElementSetMessagingTimeout(element, messagingTimeout)
 
         for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
             guard let window = window(of: element, attribute: attribute as CFString) else { continue }
@@ -71,6 +76,9 @@ enum FrontDocument: Equatable {
         guard AXUIElementCopyAttributeValue(app, attribute, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID()
         else { return nil }
-        return (value as! AXUIElement)
+        let window = unsafeDowncast(value, to: AXUIElement.self)
+        // The timeout belongs to each element, so the app's does not cover its window.
+        AXUIElementSetMessagingTimeout(window, messagingTimeout)
+        return window
     }
 }
