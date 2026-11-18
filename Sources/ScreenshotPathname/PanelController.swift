@@ -56,6 +56,9 @@ final class PanelController {
         anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         self.screen = screen
         model.panelDidOpen()
+        // The row shows what a click will copy, and the read needs the user's window to
+        // still have the keyboard, so it comes before the panel takes it.
+        model.captureFrontDocument()
         fit()
 
         panel.alphaValue = 0

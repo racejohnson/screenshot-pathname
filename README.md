@@ -19,12 +19,13 @@ AI tools like Claude Code and Codex can look at a screenshot if you give them it
 Screenshot Pathname does it for you. It sits in your menu bar, and whenever you take a screenshot it copies the file's full path to your clipboard. Paste it into a terminal, a chat or anywhere else that takes a path.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, an older screenshot picked from the list, and Auto Copy turned off, in dark mode">
+  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, an older screenshot picked from the list, and Auto Copy turned off, in dark mode. Each also offers the file in the front window">
 </p>
 
 - **Nothing to remember.** Take screenshots the way you already do; the path is ready to paste half a second later.
 - **Works with your screenshot app.** macOS screenshots, and apps like CleanShot X, as long as they save to the same folder.
 - **Go back for an older one.** The panel lists your last four screenshots with a small picture of each. Click one and its path is on your clipboard.
+- **Any open file, too.** Press Control-Option-Command-C and the path of the file in the window you're working in is on your clipboard.
 - **Follows your screenshot folder.** It watches wherever macOS saves screenshots, or a folder you pick.
 - **Only new screenshots.** Renaming or moving an old file into the folder won't replace what's on your clipboard.
 - **Private.** No account, no tracking, and it never connects to the internet. Your screenshots never leave your Mac.
@@ -58,6 +59,18 @@ The icon looks like <img src="docs/icon-on.png" height="20" alt="the crop-marks-
 
 From the keyboard: Tab moves between screenshots, Return copies one's path, and Esc closes the panel.
 
+### The file you're working in
+
+Screenshot Pathname can also copy the path of the file open in the front window: a PDF in Preview, a document in your editor.
+
+- Press **Control-Option-Command-C** in any app, or
+- hold **Option** and click the menu-bar icon, or
+- open the panel and click the row under **Front Window**, which shows the file it found.
+
+The icon flashes a ✓ when the path is copied. It flashes an ✕, and leaves your clipboard alone, when the window has no saved file: an unsaved document, a web page, or no window at all.
+
+The first time, macOS asks you to allow Screenshot Pathname under **Accessibility**. That is how one app is allowed to ask another which file its window shows. Screenshot Pathname reads nothing else from the window.
+
 ## Questions
 
 **Which folder does it watch?**
@@ -68,6 +81,9 @@ An image (PNG, JPEG, HEIC, TIFF or GIF) that appears directly in the folder. Scr
 
 **The path doesn't work when I paste it into a shell command.**
 macOS screenshot names contain spaces, so put quotes around the path: `open "/Users/you/Desktop/Screenshot 2026-11-08 at 3.24.21 PM.png"`. AI tools like Claude Code take the path as it is.
+
+**The shortcut shows an ✕ on a file I can see.**
+Some apps don't tell macOS which file a window shows, and Screenshot Pathname has nothing to read. If it happens in every app, open System Settings > Privacy & Security > Accessibility, remove Screenshot Pathname from the list with the minus button, and press the shortcut again to be asked afresh. This is needed after an update if the app was built without a signing certificate (see For developers).
 
 **Notifications don't appear.**
 Open System Settings > Notifications > Screenshot Pathname and turn on **Allow notifications**. If the app isn't listed there, quit and reopen it with **Notify on Copy** turned on, and choose **Allow** when macOS asks.
@@ -94,7 +110,7 @@ swift test                   # run the tests
 ./scripts/icon-preview.sh    # render the app icon in every appearance
 ```
 
-Builds are signed with the first Developer ID or Apple Development certificate in your keychain, or ad-hoc if there's none. Set `SIGN_IDENTITY` to pick one (`-` forces ad-hoc). An ad-hoc build gets a new identity every time, which macOS can treat as a different app, so a free Apple Development certificate (Xcode → Settings → Accounts) is worth having.
+Builds are signed with the first Developer ID or Apple Development certificate in your keychain, or ad-hoc if there's none. Set `SIGN_IDENTITY` to pick one (`-` forces ad-hoc). An ad-hoc build gets a new identity every time, which macOS can treat as a different app, so a free Apple Development certificate (Xcode → Settings → Accounts) is worth having. Without one, each rebuild loses the Accessibility permission; `tccutil reset Accessibility com.racejohnson.ScreenshotPathname` clears the old entry so macOS asks again.
 
 ## License
 

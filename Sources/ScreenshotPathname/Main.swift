@@ -15,6 +15,7 @@ enum ScreenshotPathnameMain {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
+    private var hotkey: Hotkey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // `--readme <folder>` draws the README's pictures from made-up screenshots and quits.
@@ -36,5 +37,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let model = AppModel()
         statusItem = StatusItemController(model: model, panel: PanelController(model: model))
+        hotkey = Hotkey.copyDocumentPath { model.copyFrontDocument() }
     }
 }

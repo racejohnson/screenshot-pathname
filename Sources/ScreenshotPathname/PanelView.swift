@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The panel: the path bar, the recent screenshots, the folder, the switches and a
-/// quiet footer. Its sizes are Audio Priority's, so the two panels read as one family.
+/// The panel: the path bar, the recent screenshots, the front window's file, the folder,
+/// the switches and a quiet footer. Its sizes are Audio Priority's, so the two panels
+/// read as one family.
 struct PanelView: View {
     let model: AppModel
     /// Puts the panel away, for actions that open a window of their own.
@@ -35,6 +36,10 @@ struct PanelView: View {
                     }
                 }
             }
+            Rule()
+
+            SectionHeader(title: "Front Window", hint: "\(Hotkey.copyDocumentPathLabel) from any app")
+            DocumentRow(model: model, close: close)
             Rule()
 
             FolderRow(model: model, close: close)
@@ -375,6 +380,153 @@ private struct ScreenshotRow: View {
         .clipShape(shape)
         .overlay(shape.strokeBorder(isCurrent ? AnyShapeStyle(.white.opacity(0.5)) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: 0.5))
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: Front window
+
+/// The file the front window had open when the panel opened, ready to copy. Without
+/// Accessibility access it asks for it instead.
+private struct DocumentRow: View {
+    let model: AppModel
+    let close: () -> Void
+
+    @State private var isHovering = false
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        switch model.frontDocument {
+        case .file(let url):
+            file(url)
+        case .needsAccess:
+            needsAccess
+        case .none(let appName):
+            row(
+                glyph: glyph("doc.fill", isCurrent: false).opacity(0.42),
+                title: Text("No saved file in \(appName ?? "this window")")
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .opacity(0.42),
+                subtitle: EmptyView()
+            )
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func file(_ url: URL) -> some View {
+        let isCurrent = model.isCopied(url)
+        return row(
+            glyph: glyph("doc.fill", isCurrent: isCurrent),
+            title: Text(url.lastPathComponent)
+                .font(.system(size: 13, weight: isCurrent ? .semibold : .medium))
+                .lineLimit(1)
+                .truncationMode(.middle),
+            subtitle: Text(ScreenshotFolder.displayPath(url.deletingLastPathComponent()))
+                .font(.system(size: 11))
+                .foregroundStyle(isCurrent ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.secondary))
+                .lineLimit(1)
+                .truncationMode(.head),
+            isCurrent: isCurrent
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isCurrent ? AnyShapeStyle(Color.copied) : AnyShapeStyle(.primary.opacity(isHovering || isFocused ? 0.055 : 0)))
+        )
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .onTapGesture {
+            // A click focuses the row; let go, so its fill does not outstay the pointer.
+            isFocused = false
+            withAnimation(Motion.glide) { model.copyCapturedDocument() }
+        }
+        .help(isCurrent ? "Copied: \(url.path)" : "Click to copy \(url.path)")
+        .contextMenu {
+            Button("Copy Path") { withAnimation(Motion.glide) { model.copyCapturedDocument() } }
+            Button("Show in Finder") { model.showInFinder(url) }
+        }
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.return, .space]) { _ in
+            withAnimation(Motion.glide) { model.copyCapturedDocument() }
+            return .handled
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Front window, \(url.lastPathComponent)\(isCurrent ? ", copied" : "")")
+        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(named: "Show in Finder") { model.showInFinder(url) }
+    }
+
+    private var needsAccess: some View {
+        row(
+            glyph: glyph("lock.fill", isCurrent: false),
+            title: Text("Allow Accessibility Access…")
+                .font(.system(size: 13, weight: .medium))
+                .lineLimit(1),
+            subtitle: Text("So it can see which file a window shows")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.primary.opacity(isHovering || isFocused ? 0.055 : 0))
+        )
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .onTapGesture {
+            isFocused = false
+            requestAccess()
+        }
+        .help("Open macOS’s Accessibility request")
+        .focusable()
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.return, .space]) { _ in
+            requestAccess()
+            return .handled
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Allow Accessibility access, so it can see which file a window shows")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// The panel floats above the system's prompt, so it is put away first.
+    private func requestAccess() {
+        close()
+        model.copyCapturedDocument()
+    }
+
+    /// Laid out like the screenshot rows, so the three kinds of row line up.
+    private func row(glyph: some View, title: some View, subtitle: some View, isCurrent: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            glyph
+            VStack(alignment: .leading, spacing: 0) {
+                title
+                subtitle
+            }
+            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            Spacer(minLength: 2)
+            if isCurrent {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .frame(height: ScreenshotRow.height)
+    }
+
+    /// The folder row's circle, lightened on the copied fill as the screenshot rows' placeholder is.
+    private func glyph(_ name: String, isCurrent: Bool) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .frame(width: 26, height: 26)
+            .background(Circle().fill(isCurrent ? AnyShapeStyle(.white.opacity(0.24)) : AnyShapeStyle(.primary.opacity(0.075))))
+            .frame(width: ScreenshotRow.thumbnailWidth)
+            .accessibilityHidden(true)
     }
 }
 

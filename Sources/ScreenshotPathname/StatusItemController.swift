@@ -2,17 +2,20 @@ import AppKit
 import Observation
 
 /// The menu-bar item: the crop marks and slash, with the slash dimmed while Auto Copy is
-/// off and a check for a moment after each copy. Clicking it opens the panel.
+/// off, a check for a moment after each copy and a cross after a copy that found nothing.
+/// Clicking it opens the panel; Option-clicking copies the path of the file in the front window.
 @MainActor
 final class StatusItemController: NSObject {
     enum Face: Equatable {
-        case on, paused, copied
+        case on, paused, copied, missed
     }
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let model: AppModel
     private let panel: PanelController
 
     init(model: AppModel, panel: PanelController) {
+        self.model = model
         self.panel = panel
         super.init()
 
@@ -33,21 +36,14 @@ final class StatusItemController: NSObject {
     }
 
     static func face(of model: AppModel) -> Face {
-        model.justCopied ? .copied : model.autoCopy ? .on : .paused
+        model.justCopied ? .copied : model.justMissed ? .missed : model.autoCopy ? .on : .paused
     }
 
     static func image(for face: Face) -> NSImage {
-        if face == .copied {
-            // On the glyph's 18 pt canvas, so the item keeps its width and the menu bar doesn't shift.
-            let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-                guard let symbol = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?
-                    .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold)) else { return false }
-                let size = symbol.size
-                symbol.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
-                return true
-            }
-            image.isTemplate = true
-            return image
+        switch face {
+        case .copied: return symbol("checkmark")
+        case .missed: return symbol("xmark")
+        case .on, .paused: break
         }
         // 18 pt template images from Assets.car; SF Symbols when run outside the app bundle (swift run).
         if let image = NSImage(named: face == .on ? "MenuBarIcon" : "MenuBarIconPaused") {
@@ -57,7 +53,25 @@ final class StatusItemController: NSObject {
         return NSImage(systemSymbolName: face == .on ? "doc.on.clipboard" : "doc", accessibilityDescription: nil) ?? NSImage()
     }
 
+    /// On the glyph's 18 pt canvas, so the item keeps its width and the menu bar doesn't shift.
+    private static func symbol(_ name: String) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold)) else { return false }
+            let size = symbol.size
+            symbol.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     @objc private func clicked(_ sender: NSStatusBarButton) {
+        // A click on a status item does not activate this app, so the user's app is still in front.
+        if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+            model.copyFrontDocument()
+            return
+        }
         panel.toggle(below: sender)
     }
 
@@ -68,6 +82,7 @@ final class StatusItemController: NSObject {
         case .on: "Auto Copy on"
         case .paused: "Auto Copy off"
         case .copied: "Path copied"
+        case .missed: "Nothing to copy"
         }
         button.toolTip = "Screenshot Pathname · \(state)"
         button.setAccessibilityLabel("Screenshot Pathname. \(state)")

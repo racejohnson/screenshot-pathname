@@ -43,6 +43,10 @@ final class AppModel {
     /// The moment the rows' "5 minutes ago" is measured from.
     private(set) var now = Date()
     private(set) var justCopied = false
+    /// A copy found nothing to copy; the icon says so for a moment. Never true with `justCopied`.
+    private(set) var justMissed = false
+    /// What the front window had open when the panel opened; the panel's row offers it.
+    private(set) var frontDocument: FrontDocument = .none(appName: nil)
     private(set) var opensAtLogin = false
 
     /// Draws the README's pictures: made-up screenshots, and nothing outside the app is
@@ -135,7 +139,11 @@ final class AppModel {
     }
 
     func showInFinder(_ screenshot: Screenshot) {
-        NSWorkspace.shared.activateFileViewerSelecting([screenshot.url])
+        showInFinder(screenshot.url)
+    }
+
+    func showInFinder(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     /// The macOS location can change at any time (Cmd-Shift-5 > Options) and drives come and
@@ -189,7 +197,11 @@ final class AppModel {
     }
 
     func isCopied(_ screenshot: Screenshot) -> Bool {
-        screenshot.url.path == copiedPath
+        isCopied(screenshot.url)
+    }
+
+    func isCopied(_ url: URL) -> Bool {
+        url.path == copiedPath
     }
 
     /// The list is only as fresh as the last look, so it is read again each time the panel
@@ -258,21 +270,68 @@ final class AppModel {
         copy(screenshot.url)
     }
 
-    private func copy(_ url: URL) {
+    private func copy(_ url: URL, title: String = "Screenshot path copied") {
         copiedPath = url.path
-        justCopied = true
-        feedbackTask?.cancel()
-        feedbackTask = Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            if !Task.isCancelled { justCopied = false }
-        }
+        showFeedback(copied: true)
         guard !isDemo else { return }
 
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(url.path, forType: .string)
         log.info("Copied \(url.lastPathComponent, privacy: .public)")
-        if notifyOnCopy { postNotification(for: url) }
+        if notifyOnCopy { postNotification(title: title, for: url) }
+    }
+
+    /// The icon's ✓ or ✕, for a moment; the newer answer replaces the older.
+    private func showFeedback(copied: Bool) {
+        justCopied = copied
+        justMissed = !copied
+        feedbackTask?.cancel()
+        feedbackTask = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            justCopied = false
+            justMissed = false
+        }
+    }
+
+    // MARK: Front window
+
+    /// Read while the user's window still has the keyboard, before the panel takes it.
+    func captureFrontDocument() {
+        guard !isDemo else { return }
+        frontDocument = FrontDocument.read(from: NSWorkspace.shared.frontmostApplication)
+    }
+
+    /// The shortcut and the Option-click: the user's app is still in front, so read it now.
+    /// Kept in `frontDocument` too, so an open panel's row agrees. Not tied to Auto Copy,
+    /// which is about new screenshots.
+    func copyFrontDocument() {
+        guard !isDemo else { return }
+        frontDocument = FrontDocument.read(from: NSWorkspace.shared.frontmostApplication)
+        switch frontDocument {
+        case .file(let url):
+            copy(url, title: "File path copied")
+        case .none(let appName):
+            log.info("No saved file in \(appName ?? "the front window", privacy: .public)")
+            showFeedback(copied: false)
+        case .needsAccess:
+            showFeedback(copied: false)
+            FrontDocument.requestAccess()
+        }
+    }
+
+    /// The panel's row: copies what it shows, which was read as the panel opened.
+    func copyCapturedDocument() {
+        switch frontDocument {
+        case .file(let url):
+            copy(url, title: "File path copied")
+        case .needsAccess:
+            guard !isDemo else { return }
+            FrontDocument.requestAccess()
+        case .none:
+            break
+        }
     }
 
     // MARK: Notifications
@@ -301,9 +360,9 @@ final class AppModel {
         }
     }
 
-    private func postNotification(for url: URL) {
+    private func postNotification(title: String, for url: URL) {
         let content = UNMutableNotificationContent()
-        content.title = "Screenshot path copied"
+        content.title = title
         content.body = url.lastPathComponent
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         Task {
@@ -363,6 +422,7 @@ final class AppModel {
         var autoCopy = true
         var todayCount: Int
         var now: Date
+        var frontDocument: FrontDocument = .none(appName: nil)
     }
 
     func show(_ demo: Demo) {
@@ -373,6 +433,7 @@ final class AppModel {
         autoCopy = demo.autoCopy
         todayCount = demo.todayCount
         now = demo.now
+        frontDocument = demo.frontDocument
         opensAtLogin = true
     }
 }

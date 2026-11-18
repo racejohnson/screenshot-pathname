@@ -41,8 +41,12 @@ enum ReadmePictures {
             renderer.scale = 3
             thumbnails[screenshot] = renderer.nsImage
         }
-        func demo(copied: Screenshot?, autoCopy: Bool = true) -> AppModel.Demo {
-            AppModel.Demo(recent: recent, thumbnails: thumbnails, copied: copied, autoCopy: autoCopy, todayCount: 6, now: now)
+        let brief = FrontDocument.file(URL(fileURLWithPath: NSHomeDirectory() + "/Documents/Partner Brief.pdf"))
+        func demo(copied: Screenshot?, autoCopy: Bool = true, front: FrontDocument = brief) -> AppModel.Demo {
+            AppModel.Demo(
+                recent: recent, thumbnails: thumbnails, copied: copied, autoCopy: autoCopy, todayCount: 6, now: now,
+                frontDocument: front
+            )
         }
 
         var shots: [Shot] = []
@@ -58,8 +62,8 @@ enum ReadmePictures {
         // 2. An older one was clicked, and its path was copied instead.
         model.show(demo(copied: recent[2]))
         shoot(dark: false)
-        // 3. Auto Copy off, in dark mode.
-        model.show(demo(copied: nil, autoCopy: false))
+        // 3. Auto Copy off, in dark mode, with a web page in front.
+        model.show(demo(copied: nil, autoCopy: false, front: .none(appName: "Safari")))
         shoot(dark: true)
 
         var written = shots.count == 3

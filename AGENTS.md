@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 26+) that copies the POSIX path of each new screenshot to the clipboard. Its panel is the Control Center–style one DayNight and Audio Priority use (`~/Projects/daynight-menubar-app`, `~/Projects/audio-priority-menubar-app`); keep the three in step. SwiftPM only, no Xcode project. Bundle ID `com.racejohnson.ScreenshotPathname` (keep it: it carries the owner's defaults, login item and notification permission).
+Screenshot Pathname is a macOS menu bar app (Swift 6, macOS 26+) that copies the POSIX path of each new screenshot to the clipboard, and on request the path of the file in the front window. Its panel is the Control Center–style one DayNight and Audio Priority use (`~/Projects/daynight-menubar-app`, `~/Projects/audio-priority-menubar-app`); keep the three in step (the Front Window row is this app's own). SwiftPM only, no Xcode project. Bundle ID `com.racejohnson.ScreenshotPathname` (keep it: it carries the owner's defaults, login item and notification permission).
 
 ## Commands
 
@@ -21,10 +21,12 @@ Don't launch a second copy while the installed app runs: both would copy paths. 
 Sources/ScreenshotPathname/
 ├── Main.swift                   # @main, AppDelegate: the real app, or --readme
 ├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, login item
-├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy); a click toggles the panel
+├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy, ✕ after a miss); a click toggles the panel, an Option-click copies the front file's path
 ├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
-├── PanelView.swift              # the panel: path bar, recent rows, folder, switches, footer
+├── PanelView.swift              # the panel: path bar, recent rows, front window, folder, switches, footer
 ├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots
+├── FrontDocument.swift          # the file in the front window (Accessibility document attribute; pure rule for its value)
+├── Hotkey.swift                 # ⌃⌥⌘C system-wide (Carbon), copies the front file's path
 ├── ScreenshotFolder.swift       # which folder: custom path or macOS screencapture location (pure resolve)
 ├── Screenshot.swift             # a screenshot; what counts as a new one and its time label (pure rules); listing
 └── ScreenshotWatcher.swift      # FSEvents stream → AsyncStream<URL>
@@ -38,11 +40,13 @@ The model re-resolves the folder every 5 s and restarts the watcher only when th
 
 The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. A copy fills that screenshot's row and the bar at the top; the fill is cleared the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
 
+The front window's file is copied three ways: ⌃⌥⌘C, an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon. Accessibility access follows the code signature, so an ad-hoc build loses it on every rebuild: `tccutil reset Accessibility com.racejohnson.ScreenshotPathname` clears the stale entry.
+
 ## Conventions
 
 - One `@Observable` model, no Combine, no protocols for single implementations. AppKit owns the status item and panel; SwiftUI draws the panel's content.
 - Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.copied` is the screenshot whose path was just copied.
-- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`, `Screenshot.summary`) and test them with Swift Testing.
+- Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`, `Screenshot.summary`, `FrontDocument.fileURL`) and test them with Swift Testing.
 - Log with `os.Logger` (subsystem = bundle ID), never `print`. No force unwraps.
 - Comments only where a reader needs the why.
 - UserDefaults keys: `autoCopyEnabled`, `notifyOnCopy`, `customFolderPath`, `openAtLogin` (the login choice: on for a new install, restored at launch if macOS drops the registration after a rebuild or move).
