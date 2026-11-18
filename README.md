@@ -26,6 +26,7 @@ Screenshot Pathname does it for you. It sits in your menu bar, and whenever you 
 - **Works with your screenshot app.** macOS screenshots, and apps like CleanShot X, as long as they save to the same folder.
 - **Go back for an older one.** The panel lists your last four screenshots with a small picture of each. Click one and its path is on your clipboard.
 - **Any open file, too.** Press Option-C and the path of the file in the window you're working in is on your clipboard.
+- **Option-click any file.** Hold Option and click a file or folder in Finder, on the Desktop or in a Dock stack, and its path is copied.
 - **Follows your screenshot folder.** It watches wherever macOS saves screenshots, or a folder you pick.
 - **Only new screenshots.** Renaming or moving an old file into the folder won't replace what's on your clipboard.
 - **Private.** No account, no tracking, and it never connects to the internet. Your screenshots never leave your Mac.
@@ -52,6 +53,7 @@ Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screensh
 - **The folder** being watched. Click **Change** to choose a different one, go back to the macOS screenshot location, or show it in Finder.
 - **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots aren't copied, and you can still click one to copy its path.
 - **File Path Shortcut**: on, Option-C copies the path of the file in the front window. Off, Option-C types ç again, and Option-clicking the icon still copies the path. On by default.
+- **Option-Click Files**: on, Option-clicking a file or folder copies its path. Off, Option-clicks work as they always did. On by default.
 - **Notify on Copy**: also show a notification each time a path is copied. Off by default.
 - **Open at Login**: start Screenshot Pathname when you log in. On by default.
 - **Quit**.
@@ -62,17 +64,20 @@ From the keyboard: Tab moves between screenshots, Return copies one's path, and 
 
 ### The file you're working in
 
-Screenshot Pathname can also copy the path of the file open in the front window: a PDF in Preview, a document in your editor.
+Screenshot Pathname can also copy the path of a file you're working with: a PDF in Preview, a document in your editor, a file in Finder.
 
-- Press **Option-C** in any app, or
-- hold **Option** and click the menu-bar icon, or
-- open the panel and click the row under **Front Window**, which shows the file it found.
+- Hold **Option** and click a file or folder: in a Finder window, on the Desktop, or in a stack opened from the Dock. Its path is copied and nothing else happens, so the file isn't opened or moved. Dragging with Option held still copies the file, as usual.
+- Press **Option-C** in any app. It copies the selected item in Finder, the item under the pointer in an open Dock stack, or else the file open in the front window.
+- Hold **Option** and click the menu-bar icon, for the file in the front window.
+- Open the panel and click the row under **Front Window**, which shows the file it found.
 
-The icon flashes a ✓ when the path is copied. It flashes an ✕, and leaves your clipboard alone, when the window has no saved file: an unsaved document, a web page, or no window at all.
+The icon flashes a ✓ when the path is copied. It flashes an ✕, and leaves your clipboard alone, when there's no saved file to copy: an unsaved document, a web page, or no window at all.
+
+Option-clicking works only where an app tells macOS which file an item is, as Finder and the Dock do. Many apps don't, such as the file lists in code editors, web pages and terminals; there an Option-click does what it always did. Two of macOS's own Option-clicks are left alone on purpose: on a folder's triangle in a Finder list (it opens every folder inside) and on an app's icon in the Dock (it hides the other apps).
 
 While the shortcut is on, Option-C no longer types ç; press and hold C for that, or turn off **File Path Shortcut** in the panel.
 
-The first time, macOS asks you to allow Screenshot Pathname under **Accessibility**. That is how one app is allowed to ask another which file its window shows. Screenshot Pathname reads nothing else from the window.
+The first time, macOS asks you to allow Screenshot Pathname under **Accessibility**. That is how one app is allowed to ask another which file a window or an item shows, and it covers Option-clicking too: that starts working a few seconds after you allow it. Screenshot Pathname reads nothing else from your apps.
 
 ## Questions
 

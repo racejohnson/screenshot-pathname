@@ -63,6 +63,9 @@ enum FrontDocument: Equatable {
         return .none(appName: appName)
     }
 
+    /// Whether this app may read other apps' windows. Never prompts.
+    @MainActor static var hasAccess: Bool { AXIsProcessTrusted() }
+
     /// Shows macOS's own Accessibility request (it adds the app to the list in System Settings).
     @MainActor static func requestAccess() {
         // The literal key: kAXTrustedCheckOptionPrompt is a mutable global Swift 6 rejects.

@@ -56,6 +56,7 @@ struct PanelView: View {
                     isOn: $model.autoCopy
                 )
                 SwitchRow(title: "File Path Shortcut", hint: fileShortcutHint, isOn: $model.fileShortcut)
+                SwitchRow(title: "Option-Click Files", hint: optionClickHint, isOn: $model.optionClick)
                 SwitchRow(title: "Notify on Copy", isOn: $model.notifyOnCopy)
                 SwitchRow(title: "Open at Login", isOn: Binding(get: { model.opensAtLogin }, set: model.setOpensAtLogin))
             }
@@ -76,6 +77,12 @@ struct PanelView: View {
         if !model.fileShortcut { return "Option-click the icon still copies it" }
         if model.fileShortcutUnavailable { return "Another app is using \(Hotkey.copyDocumentPathLabel)" }
         return "\(Hotkey.copyDocumentPathLabel) copies the front window’s file path"
+    }
+
+    private var optionClickHint: String {
+        if !model.optionClick { return "Option-clicks are left alone" }
+        if model.optionClickNeedsAccess { return "Needs Accessibility access" }
+        return "Option-click a file to copy its path"
     }
 }
 

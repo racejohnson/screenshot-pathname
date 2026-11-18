@@ -39,6 +39,19 @@ final class AppModel {
     /// The shortcut is on but macOS refused it, most likely because another app holds ⌥C.
     private(set) var fileShortcutUnavailable = false
 
+    /// Option-clicking a file anywhere copies its path. A switch, because while it is on
+    /// that click never reaches the app the file is in.
+    var optionClick: Bool {
+        didSet {
+            guard !isDemo else { return }
+            defaults.set(optionClick, forKey: Keys.optionClick)
+            updateClickTap()
+        }
+    }
+
+    /// The switch is on, but macOS gives no event tap until the app has Accessibility access.
+    private(set) var optionClickNeedsAccess = false
+
     private var customFolderPath: String? {
         didSet { if !isDemo { defaults.set(customFolderPath, forKey: Keys.customFolderPath) } }
     }
@@ -71,6 +84,7 @@ final class AppModel {
     @ObservationIgnored private var copyTask: Task<Void, Never>?
     @ObservationIgnored private var feedbackTask: Task<Void, Never>?
     @ObservationIgnored private var hotkey: Hotkey?
+    @ObservationIgnored private var clickTap: OptionClickTap?
     @ObservationIgnored private var loadingThumbnails: Set<Screenshot> = []
     @ObservationIgnored private let notificationPresenter = NotificationPresenter()
 
@@ -78,6 +92,7 @@ final class AppModel {
         static let autoCopy = "autoCopyEnabled"
         static let notifyOnCopy = "notifyOnCopy"
         static let fileShortcut = "fileShortcutEnabled"
+        static let optionClick = "optionClickEnabled"
         static let customFolderPath = "customFolderPath"
         static let openAtLogin = "openAtLogin"
     }
@@ -88,6 +103,7 @@ final class AppModel {
             autoCopy = true
             notifyOnCopy = false
             fileShortcut = true
+            optionClick = true
             folder = URL(fileURLWithPath: NSHomeDirectory() + "/Screenshots", isDirectory: true)
             folderAvailable = true
             return
@@ -95,7 +111,9 @@ final class AppModel {
 
         // Read before anything below saves a setting.
         let isNewInstall = defaults.persistentDomain(forName: bundleID) == nil
-        defaults.register(defaults: [Keys.autoCopy: true, Keys.notifyOnCopy: false, Keys.fileShortcut: true])
+        defaults.register(defaults: [
+            Keys.autoCopy: true, Keys.notifyOnCopy: false, Keys.fileShortcut: true, Keys.optionClick: true,
+        ])
         // Left over from version 1: its login choice moves to the new key, and the folder is
         // now a plain path because the app is not sandboxed.
         if let legacy = defaults.object(forKey: "startAtLoginEnabled") as? Bool {
@@ -112,6 +130,7 @@ final class AppModel {
         autoCopy = defaults.bool(forKey: Keys.autoCopy)
         notifyOnCopy = defaults.bool(forKey: Keys.notifyOnCopy)
         fileShortcut = defaults.bool(forKey: Keys.fileShortcut)
+        optionClick = defaults.bool(forKey: Keys.optionClick)
         let custom = defaults.string(forKey: Keys.customFolderPath)
         customFolderPath = custom
         folder = ScreenshotFolder.current(custom: custom)
@@ -123,6 +142,7 @@ final class AppModel {
 
         restoreLoginItem()
         updateHotkey()
+        updateClickTap()
         refresh()
         Task { await pollForChanges() }
     }
@@ -175,6 +195,8 @@ final class AppModel {
 
     private func refresh() {
         guard !isDemo else { return }
+        // Access is granted in System Settings, with no word to the app; the tap follows here.
+        updateClickTap()
         let loginEnabled = SMAppService.mainApp.status == .enabled
         // Turned off in System Settings while running: that is the user's choice now.
         if opensAtLogin, !loginEnabled { defaults.set(false, forKey: Keys.openAtLogin) }
@@ -318,15 +340,21 @@ final class AppModel {
     /// Read while the user's window still has the keyboard, before the panel takes it.
     func captureFrontDocument() {
         guard !isDemo else { return }
-        frontDocument = FrontDocument.read(from: NSWorkspace.shared.frontmostApplication)
+        frontDocument = readFrontFile()
     }
 
-    /// The shortcut and the Option-click: the user's app is still in front, so read it now.
-    /// Kept in `frontDocument` too, so an open panel's row agrees. Not tied to Auto Copy,
-    /// which is about new screenshots.
+    /// The shortcut and the Option-click on the icon: the user's app is still in front, so
+    /// read it now. Kept in `frontDocument` too, so an open panel's row agrees. Not tied to
+    /// Auto Copy, which is about new screenshots.
     func copyFrontDocument() {
         guard !isDemo else { return }
-        frontDocument = FrontDocument.read(from: NSWorkspace.shared.frontmostApplication)
+        var found = readFrontFile()
+        // An open Dock stack has no selection and no window; the item under the pointer is the one meant.
+        if case .none = found, let height = NSScreen.screens.first?.frame.height,
+           let url = ClickedFile.file(at: Self.quartzPoint(fromCocoa: NSEvent.mouseLocation, primaryScreenHeight: height)) {
+            found = .file(url)
+        }
+        frontDocument = found
         switch frontDocument {
         case .file(let url):
             copy(url, title: "File path copied")
@@ -337,6 +365,21 @@ final class AppModel {
             showFeedback(copied: false)
             FrontDocument.requestAccess()
         }
+    }
+
+    /// The selected item comes first: a Finder window names no document, and in Finder the
+    /// file meant is the one selected.
+    private func readFrontFile() -> FrontDocument {
+        guard FrontDocument.hasAccess else { return .needsAccess }
+        let app = NSWorkspace.shared.frontmostApplication
+        if let url = ClickedFile.selectedFile(in: app) { return .file(url) }
+        return FrontDocument.read(from: app)
+    }
+
+    /// Pure rule. Cocoa's screen points (`NSEvent.mouseLocation`) start at the primary
+    /// screen's bottom-left corner, Quartz's at its top-left.
+    nonisolated static func quartzPoint(fromCocoa point: CGPoint, primaryScreenHeight: CGFloat) -> CGPoint {
+        CGPoint(x: point.x, y: primaryScreenHeight - point.y)
     }
 
     /// Held only while the switch is on. Turning it on again retries a registration macOS refused.
@@ -350,6 +393,26 @@ final class AppModel {
         // Weak: the model holds the hotkey, and the hotkey holds this action.
         hotkey = Hotkey.copyDocumentPath { [weak self] in self?.copyFrontDocument() }
         fileShortcutUnavailable = hotkey == nil
+    }
+
+    /// Held only while the switch is on and the app has Accessibility access. Without access
+    /// macOS refuses the tap, so it is not asked (each refusal is logged as an error); the
+    /// 5-second poll tries again, and the tap appears soon after the user allows it.
+    private func updateClickTap() {
+        guard !isDemo else { return }
+        guard optionClick, FrontDocument.hasAccess else {
+            clickTap = nil
+            optionClickNeedsAccess = optionClick
+            return
+        }
+        if clickTap == nil {
+            // Weak: the model holds the tap, and the tap holds this action.
+            clickTap = OptionClickTap(
+                file: { ClickedFile.file(at: $0) },
+                copy: { [weak self] url in self?.copy(url, title: "File path copied") }
+            )
+        }
+        optionClickNeedsAccess = clickTap == nil
     }
 
     /// The panel's row: copies what it shows, which was read as the panel opened.
