@@ -2,7 +2,8 @@ import AppKit
 import ApplicationServices
 import os
 
-/// The file an element on screen stands for: a Finder icon or row, an item in a Dock stack.
+/// The file an element on screen stands for: a Finder icon or row, an item in a Dock stack,
+/// or the title bar of a window that has a saved document open.
 enum ClickedFile {
     /// What Accessibility says about one element.
     struct Element: Equatable {
@@ -11,6 +12,8 @@ enum ClickedFile {
         var title: String?
         /// Its AXURL, as the absolute string.
         var url: String?
+        /// Its AXDocument; only windows have one.
+        var document: String?
     }
 
     private static let logger = Logger(subsystem: "com.racejohnson.ScreenshotPathname", category: "click")
@@ -22,6 +25,10 @@ enum ClickedFile {
     private static let subtreeDepth = 3
     private static let subtreeLimit = 40
     private static let selectionLevels = 6
+    /// A window without a toolbar answers with itself for blank parts of its body too, so only its top counts.
+    private static let titleBarHeight: CGFloat = 32
+    /// A title or toolbar lower than this is something in the content, not the window's own bar.
+    private static let toolbarDepth: CGFloat = 80
 
     /// Elements that hold many files: a URL beyond one belongs to something other than what was clicked.
     private static let containerRoles: Set<String> = [
@@ -31,8 +38,14 @@ enum ClickedFile {
 
     /// Pure rule. `path` is the element under the pointer first, then its ancestors outward.
     /// `rowURLs` are the AXURL values found inside the list row the pointer is in (nearest first), empty outside a row.
+    /// `belowWindowTop` is how far the pointer is below the top edge of the window it is in, in points (nil when unknown).
     /// `named` finds the file a Dock stack shows under a title inside a folder (nil when there is none).
-    static func url(path: [Element], rowURLs: [String], isDock: Bool, named: (URL, String) -> URL?) -> URL? {
+    /// Last, outside the Dock, a click on a document window's title bar (its title or a blank part of its toolbar)
+    /// stands for the window's document; its content, toolbar controls and window buttons never do.
+    static func url(
+        path: [Element], rowURLs: [String], isDock: Bool, belowWindowTop: CGFloat? = nil,
+        named: (URL, String) -> URL?
+    ) -> URL? {
         guard let first = path.first,
               // Finder's Option-click on a triangle expands every level; leave it alone.
               first.role != "AXDisclosureTriangle"
@@ -43,7 +56,28 @@ enum ClickedFile {
             if containerRoles.contains(element.role) { break }
             if let url = FrontDocument.fileURL(fromAXDocument: element.url) { return url }
         }
-        return rowURLs.lazy.compactMap { FrontDocument.fileURL(fromAXDocument: $0) }.first
+        if let url = rowURLs.lazy.compactMap({ FrontDocument.fileURL(fromAXDocument: $0) }).first { return url }
+        return titleBarURL(path: path, belowWindowTop: belowWindowTop)
+    }
+
+    private static func titleBarURL(path: [Element], belowWindowTop: CGFloat?) -> URL? {
+        guard let index = path.firstIndex(where: { $0.role == "AXWindow" }),
+              path[index].subrole == "AXStandardWindow",
+              let document = FrontDocument.fileURL(fromAXDocument: path[index].document)
+        else { return nil }
+        switch index {
+        case 0:
+            guard let belowWindowTop, (0...titleBarHeight).contains(belowWindowTop) else { return nil }
+            return document
+        case 1:
+            // The title, or the toolbar itself where it has no control; never a button beside them.
+            guard path[0].role == "AXStaticText" || path[0].role == "AXToolbar",
+                  (belowWindowTop ?? 0) <= toolbarDepth
+            else { return nil }
+            return document
+        default:
+            return nil
+        }
     }
 
     private static func dockURL(path: [Element], named: (URL, String) -> URL?) -> URL? {
@@ -113,13 +147,14 @@ enum ClickedFile {
         let isDock = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.dock"
 
         var path: [Element] = []
+        var windowTop: CGFloat?
         var row: AXUIElement?
         var current: AXUIElement? = hitElement
         // The element and up to `pathLimit` ancestors.
         while let element = current, path.count <= pathLimit {
             let attributes = [
                 kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
-                kAXURLAttribute, kAXParentAttribute,
+                kAXURLAttribute, kAXParentAttribute, kAXDocumentAttribute, kAXPositionAttribute,
             ]
             guard let values = reader.values(of: element, attributes) else {
                 if reader.isOverBudget { return overBudget() }
@@ -127,9 +162,10 @@ enum ClickedFile {
             }
             let title = string(values[2]).flatMap { $0.isEmpty ? nil : $0 } ?? string(values[3])
             let node = Element(role: string(values[0]) ?? "", subrole: string(values[1]), title: title,
-                               url: urlString(values[4]))
+                               url: urlString(values[4]), document: urlString(values[6]))
             path.append(node)
             if row == nil, node.role == "AXRow" { row = element }
+            if windowTop == nil, node.role == "AXWindow" { windowTop = position(values[7])?.y }
             current = self.element(values[5])
         }
 
@@ -140,7 +176,10 @@ enum ClickedFile {
         }
         if reader.isOverBudget { return overBudget() }
 
-        let url = ClickedFile.url(path: path, rowURLs: rowURLs, isDock: isDock) { file(in: $0, named: $1) }
+        let belowWindowTop = windowTop.map { point.y - $0 }
+        let url = ClickedFile.url(path: path, rowURLs: rowURLs, isDock: isDock, belowWindowTop: belowWindowTop) {
+            file(in: $0, named: $1)
+        }
         let roles = path.map(\.role).joined(separator: " < ")
         if let url {
             logger.debug("Clicked \(url.lastPathComponent, privacy: .private) via \(roles, privacy: .public)")
@@ -257,6 +296,15 @@ enum ClickedFile {
             return (unsafeDowncast(value, to: CFURL.self) as URL).absoluteString
         }
         return string(value)
+    }
+
+    /// AXPosition, in the same top-left-origin space as the click.
+    private static func position(_ value: AnyObject) -> CGPoint? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        let axValue = unsafeDowncast(value, to: AXValue.self)
+        var point = CGPoint.zero
+        guard AXValueGetType(axValue) == .cgPoint, AXValueGetValue(axValue, .cgPoint, &point) else { return nil }
+        return point
     }
 
     private static func element(_ value: AnyObject) -> AXUIElement? {

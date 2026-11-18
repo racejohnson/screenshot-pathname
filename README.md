@@ -26,7 +26,7 @@ Screenshot Pathname does it for you. It sits in your menu bar, and whenever you 
 - **Works with your screenshot app.** macOS screenshots, and apps like CleanShot X, as long as they save to the same folder.
 - **Go back for an older one.** The panel lists your last four screenshots with a small picture of each. Click one and its path is on your clipboard.
 - **Any open file, too.** Press Option-C and the path of the file in the window you're working in is on your clipboard.
-- **Option-click any file.** Hold Option and click a file or folder in Finder, on the Desktop or in a Dock stack, and its path is copied.
+- **Option-click any file.** Hold Option and click a file or folder in Finder, on the Desktop or in a Dock stack, or the title bar of a window with a file open, and its path is copied.
 - **Follows your screenshot folder.** It watches wherever macOS saves screenshots, or a folder you pick.
 - **Only new screenshots.** Renaming or moving an old file into the folder won't replace what's on your clipboard.
 - **Private.** No account, no tracking, and it never connects to the internet. Your screenshots never leave your Mac.
@@ -66,7 +66,7 @@ From the keyboard: Tab moves between screenshots, Return copies one's path, and 
 
 Screenshot Pathname can also copy the path of a file you're working with: a PDF in Preview, a document in your editor, a file in Finder.
 
-- Hold **Option** and click a file or folder: in a Finder window, on the Desktop, or in a stack opened from the Dock. Its path is copied and nothing else happens, so the file isn't opened or moved. Dragging with Option held still copies the file, as usual.
+- Hold **Option** and click a file or folder: in a Finder window, on the Desktop, or in a stack opened from the Dock. Its path is copied and nothing else happens, so the file isn't opened or moved. Dragging with Option held still copies the file, as usual. Option-clicking the title bar of a window (its title or a blank part of the bar) copies the path of the file that window has open, such as a PDF in Preview; clicks inside the window are left to the app.
 - Press **Option-C** in any app. It copies the selected item in Finder, the item under the pointer in an open Dock stack, or else the file open in the front window.
 - Hold **Option** and click the menu-bar icon, for the file in the front window.
 - Open the panel and click the row under **Front Window**, which shows the file it found.

@@ -6,10 +6,12 @@ import Testing
     typealias Element = ClickedFile.Element
 
     func path(
-        _ elements: [Element], rowURLs: [String] = [], isDock: Bool = false,
+        _ elements: [Element], rowURLs: [String] = [], isDock: Bool = false, belowWindowTop: CGFloat? = nil,
         named: (URL, String) -> URL? = { _, _ in nil }
     ) -> String? {
-        ClickedFile.url(path: elements, rowURLs: rowURLs, isDock: isDock, named: named)?.path
+        ClickedFile.url(
+            path: elements, rowURLs: rowURLs, isDock: isDock, belowWindowTop: belowWindowTop, named: named
+        )?.path
     }
 
     /// The folder a Dock stack shows, as the stack's Dock item and list hold it.
@@ -135,6 +137,98 @@ import Testing
             + [Element(role: "AXGroup", url: "file:///Users/me/Deep.txt")]
         #expect(path(deep) == nil)
         #expect(path(Array(deep.dropFirst())) == "/Users/me/Deep.txt")
+    }
+
+    // MARK: - A document window's title bar
+
+    /// A Preview window with a PDF open, as Accessibility describes it.
+    let preview = Element(role: "AXWindow", subrole: "AXStandardWindow", title: "Report.pdf",
+                          document: "file:///Users/me/Documents/Report.pdf")
+
+    @Test func findsADocumentFromItsTitle() {
+        let title = [Element(role: "AXStaticText", title: "Report.pdf"), preview, Element(role: "AXApplication")]
+        #expect(path(title, belowWindowTop: 14) == "/Users/me/Documents/Report.pdf")
+        #expect(path(title) == "/Users/me/Documents/Report.pdf")
+    }
+
+    @Test func findsADocumentFromABlankToolbar() {
+        let toolbar = [Element(role: "AXToolbar"), preview, Element(role: "AXApplication")]
+        #expect(path(toolbar, belowWindowTop: 40) == "/Users/me/Documents/Report.pdf")
+    }
+
+    @Test func findsADocumentFromTheTopOfAWindowWithoutAToolbar() {
+        let window = [preview, Element(role: "AXApplication")]
+        #expect(path(window, belowWindowTop: 10) == "/Users/me/Documents/Report.pdf")
+        #expect(path(window, belowWindowTop: 32) == "/Users/me/Documents/Report.pdf")
+    }
+
+    @Test func ignoresTheWindowBelowItsTitleBar() {
+        let window = [preview, Element(role: "AXApplication")]
+        #expect(path(window, belowWindowTop: 33) == nil)
+        #expect(path(window, belowWindowTop: 300) == nil)
+    }
+
+    @Test func ignoresTheWindowWhenItsTopIsUnknown() {
+        #expect(path([preview, Element(role: "AXApplication")]) == nil)
+    }
+
+    @Test func ignoresToolbarControls() {
+        let button = [Element(role: "AXButton", title: "Share"), Element(role: "AXToolbar"), preview]
+        #expect(path(button, belowWindowTop: 26) == nil)
+        let grouped = [
+            Element(role: "AXRadioButton"), Element(role: "AXGroup"), Element(role: "AXToolbar"), preview,
+        ]
+        #expect(path(grouped, belowWindowTop: 26) == nil)
+    }
+
+    @Test func ignoresTheWindowButtons() {
+        let close = [Element(role: "AXButton", subrole: "AXCloseButton"), preview]
+        #expect(path(close, belowWindowTop: 12) == nil)
+    }
+
+    @Test func ignoresTheWindowsContent() {
+        let content = [Element(role: "AXImage"), Element(role: "AXScrollArea"), Element(role: "AXSplitGroup"), preview]
+        #expect(path(content, belowWindowTop: 20) == nil)
+        #expect(path(Array(content.dropFirst()), belowWindowTop: 20) == nil)
+    }
+
+    @Test func ignoresAWindowWithoutADocument() {
+        var finder = preview
+        finder.document = nil
+        #expect(path([Element(role: "AXStaticText"), finder], belowWindowTop: 14) == nil)
+        #expect(path([finder], belowWindowTop: 10) == nil)
+    }
+
+    @Test func ignoresAWindowShowingAWebPage() {
+        var browser = preview
+        browser.document = "https://example.com/Report.pdf"
+        #expect(path([Element(role: "AXStaticText"), browser], belowWindowTop: 14) == nil)
+    }
+
+    @Test func ignoresWindowsThatAreNotStandard() {
+        for subrole in ["AXDialog", "AXSheet", "AXFloatingWindow", nil] {
+            var window = preview
+            window.subrole = subrole
+            #expect(path([Element(role: "AXStaticText"), window], belowWindowTop: 14) == nil)
+            #expect(path([window], belowWindowTop: 10) == nil)
+        }
+    }
+
+    @Test func ignoresATitleLowInTheWindow() {
+        let text = [Element(role: "AXStaticText", title: "Report.pdf"), preview]
+        #expect(path(text, belowWindowTop: 200) == nil)
+        #expect(path([Element(role: "AXToolbar"), preview], belowWindowTop: 200) == nil)
+    }
+
+    @Test func prefersAFinderIconOverTheWindowsDocument() {
+        let icon = [
+            Element(role: "AXImage", title: "Notes.txt", url: "file:///Users/me/Notes.txt"),
+            preview,
+        ]
+        #expect(path(icon, belowWindowTop: 14) == "/Users/me/Notes.txt")
+        // Even where the window's title rule would match too.
+        let name = [Element(role: "AXStaticText", url: "file:///Users/me/Notes.txt"), preview]
+        #expect(path(name, belowWindowTop: 14) == "/Users/me/Notes.txt")
     }
 
     // MARK: - Finding a stack item on disk
