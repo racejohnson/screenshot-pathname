@@ -9,6 +9,7 @@ final class PanelController {
 
     private let model: AppModel
     private let panel = FloatingPanel()
+    private let viewport = PanelViewport()
     private let content: SizeReportingHostingView<PanelView>
     private var anchor: NSRect = .zero
     private var screen: NSScreen?
@@ -18,8 +19,6 @@ final class PanelController {
     private var closedAt: TimeInterval = 0
 
     private static let cornerRadius: CGFloat = 22
-    private static let gapBelowMenuBar: CGFloat = 6
-    private static let screenMargin: CGFloat = 8
 
     init(model: AppModel) {
         self.model = model
@@ -28,7 +27,8 @@ final class PanelController {
 
         let glass = NSGlassEffectView()
         glass.cornerRadius = Self.cornerRadius
-        glass.contentView = content
+        viewport.documentView = content
+        glass.contentView = viewport
         panel.contentView = RoundedClipView(content: glass, cornerRadius: Self.cornerRadius)
 
         content.onSizeChange = { [weak self] in self?.fit() }
@@ -60,16 +60,20 @@ final class PanelController {
         // still have the keyboard, so it comes before the panel takes it.
         model.captureFrontDocument()
         fit()
+        content.scroll(.zero)
 
-        panel.alphaValue = 0
+        let fade = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        panel.alphaValue = fade ? 0 : 1
         panel.orderFrontRegardless()
         panel.makeKey()
         // Nothing starts out focused: otherwise the first row opens looking hovered.
         // Tab still moves in.
         panel.makeFirstResponder(nil)
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.12
-            panel.animator().alphaValue = 1
+        if fade {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.12
+                panel.animator().alphaValue = 1
+            }
         }
         refreshShadow()
         startMonitoring()
@@ -80,6 +84,7 @@ final class PanelController {
         guard panel.isVisible else { return }
         stopMonitoring()
         panel.orderOut(nil)
+        screen = nil
         closedAt = ProcessInfo.processInfo.systemUptime
         onVisibilityChange?(false)
     }
@@ -88,14 +93,7 @@ final class PanelController {
     /// visible frame of that item's screen.
     private func fit() {
         guard let screen else { return }
-        let size = content.fittingSize
-        let visible = screen.visibleFrame
-        let x = min(
-            max(anchor.midX - size.width / 2, visible.minX + Self.screenMargin),
-            visible.maxX - Self.screenMargin - size.width
-        )
-        let top = min(anchor.minY, visible.maxY) - Self.gapBelowMenuBar
-        let frame = NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
+        let frame = viewport.fit(content.fittingSize, below: anchor, in: screen.visibleFrame)
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
         refreshShadow()
