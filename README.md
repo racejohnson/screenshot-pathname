@@ -46,7 +46,7 @@ This builds the app, puts it in your **Applications** folder and opens it. To up
 
 ## Use it
 
-Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it.
+Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it. If the icon is hidden, open the running app again from Spotlight or Finder. The panel opens at the top right of the screen.
 
 - **The bar at the top** shows the last screenshot path you copied in this panel, or the newest screenshot’s path. Click it to copy that path.
 - **Recent**: your last four screenshots. Click one to copy its path. The copied row gets a checkmark until the next visit. To reveal a file in Finder, hover over its row and click the magnifying glass, or right-click and choose **Show in Finder**.

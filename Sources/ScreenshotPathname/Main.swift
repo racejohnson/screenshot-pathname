@@ -37,4 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel()
         statusItem = StatusItemController(model: model, panel: PanelController(model: model))
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        statusItem?.showPanel()
+        return false
+    }
 }

@@ -87,6 +87,10 @@ final class StatusItemController: NSObject {
         event == .leftMouseDown && modifiers.union(held).contains(.option)
     }
 
+    func showPanel() {
+        panel.show(below: item.button)
+    }
+
     @objc private func clicked(_ sender: NSStatusBarButton) {
         let event = NSApp.currentEvent
         if Self.copiesFrontFile(event: event?.type, modifiers: event?.modifierFlags ?? [], held: NSEvent.modifierFlags) {
