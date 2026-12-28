@@ -10,7 +10,7 @@ final class PanelController {
     private let model: AppModel
     private let panel = FloatingPanel()
     private let viewport = PanelViewport()
-    private let content: SizeReportingHostingView<PanelView>
+    private let content: NSHostingView<MeasuredPanel<PanelView>>
     private var anchor: NSRect = .zero
     private var screen: NSScreen?
     private var monitors: [Any] = []
@@ -22,7 +22,7 @@ final class PanelController {
 
     init(model: AppModel) {
         self.model = model
-        content = SizeReportingHostingView(rootView: PanelView(model: model, close: {}))
+        content = NSHostingView(rootView: MeasuredPanel(content: PanelView(model: model, close: {})))
         content.sizingOptions = [.intrinsicContentSize]
 
         let glass = NSGlassEffectView()
@@ -31,11 +31,11 @@ final class PanelController {
         glass.contentView = viewport
         panel.contentView = RoundedClipView(content: glass, cornerRadius: Self.cornerRadius)
 
-        content.onSizeChange = { [weak self] in self?.fit() }
+        content.rootView.onResize = { [weak self] in self?.fit() }
         panel.onCancel = { [weak self] in self?.close() }
         // The folder chooser is a window of its own; the panel floats above windows, so it
         // has to be put away first.
-        content.rootView = PanelView(model: model, close: { [weak self] in self?.close() })
+        content.rootView.content = PanelView(model: model, close: { [weak self] in self?.close() })
     }
 
     var isVisible: Bool { panel.isVisible }
@@ -201,15 +201,4 @@ private final class RoundedClipView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-}
-
-/// Reports SwiftUI content-size changes so the panel can refit while open.
-private final class SizeReportingHostingView<Content: View>: NSHostingView<Content> {
-    var onSizeChange: (@MainActor () -> Void)?
-
-    override func invalidateIntrinsicContentSize() {
-        super.invalidateIntrinsicContentSize()
-        // Refit after the current layout pass, not in the middle of it.
-        Task { [weak self] in self?.onSizeChange?() }
-    }
 }
