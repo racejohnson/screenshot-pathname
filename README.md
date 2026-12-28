@@ -48,9 +48,9 @@ This builds the app, puts it in your **Applications** folder and opens it. To up
 
 Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it.
 
-- **The bar at the top** shows the path you just copied, or else your newest screenshot's. Click it to copy that path.
-- **Recent**: your last four screenshots. Click one to copy its path. The one you copied stays filled in until you close the panel. Right-click one to show it in Finder.
-- **The folder** being watched. Click **Change** to choose a different one, go back to the macOS screenshot location, or show it in Finder.
+- **The bar at the top** shows the last screenshot path you copied in this panel, or the newest screenshot’s path. Click it to copy that path.
+- **Recent**: your last four screenshots. Click one to copy its path. The copied row gets a checkmark until the next visit. To reveal a file in Finder, hover over its row and click the magnifying glass, or right-click and choose **Show in Finder**.
+- Click **the folder beside Recent** to choose another one, return to the macOS screenshot location, or show the folder in Finder.
 - **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots aren't copied, and you can still click one to copy its path.
 - **File Path Shortcut**: on, Option-C copies the path of the file in the front window. Off, Option-C types ç again, and Option-clicking the icon still copies the path. On by default.
 - **Option-Click Files**: on, Option-clicking a file or folder copies its path. Off, Option-clicks work as they always did. On by default.
@@ -82,7 +82,7 @@ The first time, macOS asks you to allow Screenshot Pathname under **Accessibilit
 ## Questions
 
 **Which folder does it watch?**
-The one macOS saves screenshots to: your Desktop, unless you've changed it. To change it, press Shift-Command-5, click **Options**, and choose a location; Screenshot Pathname follows within a few seconds. If you use another screenshot app, point it at the same folder, or open the panel, click **Change** and choose its folder.
+The one macOS saves screenshots to: your Desktop, unless you've changed it. To change it, press Shift-Command-5, click **Options**, and choose a location; Screenshot Pathname follows within a few seconds. If you use another screenshot app, point it at the same folder, or click the folder beside **Recent** and choose **Choose Folder…**.
 
 **What counts as a new screenshot?**
 An image (PNG, JPEG, HEIC, TIFF or GIF) that appears directly in the folder. Screen recordings, files in subfolders, and older files you rename or move in are ignored.

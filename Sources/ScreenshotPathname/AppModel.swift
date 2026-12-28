@@ -158,6 +158,7 @@ final class AppModel {
     }
 
     func chooseFolder() {
+        guard !isDemo else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -174,14 +175,12 @@ final class AppModel {
     }
 
     func showFolderInFinder() {
+        guard !isDemo else { return }
         NSWorkspace.shared.open(folder)
     }
 
-    func showInFinder(_ screenshot: Screenshot) {
-        showInFinder(screenshot.url)
-    }
-
     func showInFinder(_ url: URL) {
+        guard !isDemo else { return }
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
@@ -538,6 +537,8 @@ final class AppModel {
         var todayCount: Int
         var now: Date
         var frontDocument: FrontDocument = .none(appName: nil)
+        var folder: URL?
+        var folderAvailable = true
     }
 
     func show(_ demo: Demo) {
@@ -549,6 +550,8 @@ final class AppModel {
         todayCount = demo.todayCount
         now = demo.now
         frontDocument = demo.frontDocument
+        if let folder = demo.folder { self.folder = folder }
+        folderAvailable = demo.folderAvailable
         opensAtLogin = true
     }
 }

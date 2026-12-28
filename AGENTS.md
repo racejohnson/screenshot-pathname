@@ -23,7 +23,9 @@ Sources/ScreenshotPathname/
 ├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, the ⌥C hotkey, the Option-click tap, login item
 ├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy, ✕ after a miss); a click toggles the panel, an Option-click copies the front file's path
 ├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
-├── PanelView.swift              # the panel: path bar, recent rows, front window, folder, switches, footer
+├── PanelViewport.swift          # fits the panel to its screen and scrolls when needed
+├── PanelStyle.swift             # dimensions, badges, checks, switches and footer
+├── PanelView.swift              # the panel: path bar, Recent with folder menu, front window, switches, footer
 ├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots
 ├── FrontDocument.swift          # the file in the front window (Accessibility document attribute; pure rule for its value)
 ├── ClickedFile.swift            # the file an element on screen stands for (Finder, Dock stacks), and an app's selected file
@@ -40,7 +42,7 @@ Resources/
 
 The model re-resolves the folder every 5 s and restarts the watcher only when the folder or its availability changes. New screenshots are copied 0.4 s after detection so capture tools finish first.
 
-The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. A copy fills that screenshot's row and the bar at the top; the fill is cleared the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
+The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. Copying a screenshot checks its row and fills the bar at the top. The selection clears the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
 
 The front window's file is copied three ways: ⌥C (Race uses it many times a day, so it is two keys; it takes ç off that key, so the File Path Shortcut switch turns it off for people who type ç, and the panel says so when macOS refuses it), an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. ⌥C and the panel look first at the front app's selected item (Finder's windows name no document), then at the window's document; ⌥C alone then tries the item under the pointer, for an open Dock stack. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon.
 
@@ -49,7 +51,7 @@ An Option-click on any file or folder copies its path too (the Option-Click File
 ## Conventions
 
 - One `@Observable` model, no Combine, no protocols for single implementations. AppKit owns the status item and panel; SwiftUI draws the panel's content.
-- Panel sizes, type and spacing follow Audio Priority's `PanelView`; the row filled with `Color.copied` is the screenshot whose path was just copied.
+- Panel sizes, type and spacing follow Audio Priority's `PanelStyle`. The checked row uses `Color.copied`. Hovering reveals Show in Finder in the same space.
 - Keep decisions in pure functions (`ScreenshotFolder.resolve`, `Screenshot.isNew`, `Screenshot.when`, `Screenshot.summary`, `FrontDocument.fileURL`, `ClickedFile.url`, `ClickedFile.file(in:named:)`, `OptionClickTap.isOptionClick`, `OptionClickTap.isDrag`, `AppModel.quartzPoint`, `StatusItemController.face`) and test them with Swift Testing.
 - Log with `os.Logger` (subsystem = bundle ID), never `print`. No force unwraps.
 - Comments only where a reader needs the why.
