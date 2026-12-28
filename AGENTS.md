@@ -21,6 +21,7 @@ Don't launch a second copy while the installed app runs: both would copy paths. 
 Sources/ScreenshotPathname/
 ├── Main.swift                   # @main, AppDelegate: the real app, or --readme
 ├── AppModel.swift               # @MainActor @Observable state: settings, watching, recents, copying, the ⌥C hotkey, the Option-click tap, login item
+├── LoginItemState.swift         # registration, approval and recovery for Open at Login
 ├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy, ✕ after a miss); a click toggles the panel, an Option-click copies the front file's path
 ├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
 ├── PanelViewport.swift          # fits the panel to its screen and scrolls when needed

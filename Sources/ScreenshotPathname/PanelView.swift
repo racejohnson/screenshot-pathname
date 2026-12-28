@@ -63,7 +63,7 @@ struct PanelView: View {
                 .help("Option-click a file, folder or window title to copy its path")
                 .accessibilityHint("Copies a file or folder’s path when you Option-click it")
                 SwitchRow(title: "Notify on Copy", isOn: $model.notifyOnCopy)
-                SwitchRow(title: "Open at Login", isOn: Binding(get: { model.opensAtLogin }, set: model.setOpensAtLogin))
+                LoginItemRow(model: model)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 2)
@@ -84,6 +84,28 @@ struct PanelView: View {
             return "\(Hotkey.copyDocumentPathLabel) from any app"
         }
         return "Click to copy the path"
+    }
+}
+
+private struct LoginItemRow: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SwitchRow(title: "Open at Login", isOn: Binding(get: { model.opensAtLogin }, set: model.setOpensAtLogin))
+            if let message = model.loginItem.message {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(message)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if model.loginItem == .needsApproval {
+                        Button("Open Login Items", action: model.openLoginItems)
+                            .buttonStyle(.link)
+                    }
+                }
+                .font(.system(size: 11))
+            }
+        }
     }
 }
 

@@ -73,7 +73,8 @@ final class AppModel {
     private(set) var justMissed = false
     /// What the front window had open when the panel opened; the panel's row offers it.
     private(set) var frontDocument: FrontDocument = .none(appName: nil)
-    private(set) var opensAtLogin = false
+    private(set) var loginItem = LoginItemState.off
+    var opensAtLogin: Bool { loginItem.isRegistered }
 
     /// Draws the README's pictures: made-up screenshots, and nothing outside the app is
     /// read or changed (no folder, clipboard, settings, login item or notifications).
@@ -125,7 +126,8 @@ final class AppModel {
         // A new install opens at login. One that already has settings was never asked, so it
         // stays as it is; either way the answer is recorded, and this runs once.
         if defaults.object(forKey: Keys.openAtLogin) == nil {
-            defaults.set(isNewInstall || SMAppService.mainApp.status == .enabled, forKey: Keys.openAtLogin)
+            let registered = LoginItemState.read(SMAppService.mainApp.status, requested: false).isRegistered
+            defaults.set(isNewInstall || registered, forKey: Keys.openAtLogin)
         }
 
         autoCopy = defaults.bool(forKey: Keys.autoCopy)
@@ -197,10 +199,7 @@ final class AppModel {
         guard !isDemo else { return }
         // Access is granted in System Settings, with no word to the app; the tap follows here.
         updateClickTap()
-        let loginEnabled = SMAppService.mainApp.status == .enabled
-        // Turned off in System Settings while running: that is the user's choice now.
-        if opensAtLogin, !loginEnabled { defaults.set(false, forKey: Keys.openAtLogin) }
-        opensAtLogin = loginEnabled
+        readLoginItem()
 
         let resolved = ScreenshotFolder.current(custom: customFolderPath)
         let available = ScreenshotFolder.isDirectory(resolved)
@@ -259,7 +258,10 @@ final class AppModel {
     func panelDidOpen() {
         isPanelOpen = true
         copiedPath = nil
-        if !isDemo { rescan() }
+        if !isDemo {
+            readLoginItem()
+            rescan()
+        }
     }
 
     func panelDidClose() {
@@ -492,7 +494,7 @@ final class AppModel {
 
     /// macOS can drop the login item when the app is rebuilt (a new ad-hoc signature) or
     /// moved, so the user's choice lives in defaults and is restored at launch. A login item
-    /// turned off in System Settings is not restored: that is recorded by `refresh()`.
+    /// removed in System Settings while the app runs is recorded by `readLoginItem()`.
     private func restoreLoginItem() {
         let service = SMAppService.mainApp
         guard defaults.bool(forKey: Keys.openAtLogin), service.status == .notRegistered else { return }
@@ -504,9 +506,23 @@ final class AppModel {
         }
     }
 
+    private func readLoginItem(removing: Bool = false) {
+        let status = SMAppService.mainApp.status
+        if loginItem.wasRemoved(status) { defaults.set(false, forKey: Keys.openAtLogin) }
+        loginItem = .read(
+            status, requested: defaults.bool(forKey: Keys.openAtLogin),
+            removing: removing || loginItem == .removeFailed
+        )
+    }
+
+    func openLoginItems() {
+        guard !isDemo else { return }
+        SMAppService.openSystemSettingsLoginItems()
+    }
+
     func setOpensAtLogin(_ enabled: Bool) {
         guard !isDemo else {
-            opensAtLogin = enabled
+            loginItem = enabled ? .on : .off
             return
         }
         defaults.set(enabled, forKey: Keys.openAtLogin)
@@ -520,10 +536,7 @@ final class AppModel {
         } catch {
             log.error("Open at Login failed: \(error.localizedDescription, privacy: .public)")
         }
-        if service.status == .requiresApproval {
-            SMAppService.openSystemSettingsLoginItems()
-        }
-        opensAtLogin = service.status == .enabled
+        readLoginItem(removing: !enabled)
     }
 
     // MARK: README pictures
@@ -539,6 +552,7 @@ final class AppModel {
         var frontDocument: FrontDocument = .none(appName: nil)
         var folder: URL?
         var folderAvailable = true
+        var loginItem: LoginItemState = .on
     }
 
     func show(_ demo: Demo) {
@@ -552,7 +566,7 @@ final class AppModel {
         frontDocument = demo.frontDocument
         if let folder = demo.folder { self.folder = folder }
         folderAvailable = demo.folderAvailable
-        opensAtLogin = true
+        loginItem = demo.loginItem
     }
 }
 

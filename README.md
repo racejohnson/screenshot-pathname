@@ -55,7 +55,7 @@ Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screensh
 - **File Path Shortcut**: on, Option-C copies the path of the file in the front window. Off, Option-C types ç again, and Option-clicking the icon still copies the path. On by default.
 - **Option-Click Files**: on, Option-clicking a file or folder copies its path. Off, Option-clicks work as they always did. On by default.
 - **Notify on Copy**: also show a notification each time a path is copied. Off by default.
-- **Open at Login**: start Screenshot Pathname when you log in. On by default.
+- **Open at Login**: start Screenshot Pathname when you log in. On by default. If macOS needs approval, click **Open Login Items** under the switch.
 - **Quit**.
 
 The icon looks like <img src="docs/icon-on.png" height="20" alt="the crop-marks-and-slash icon"> while Auto Copy is on and dims its slash to <img src="docs/icon-off.png" height="20" alt="the icon with a dimmed slash"> while it's off.
