@@ -86,6 +86,7 @@ final class PanelController {
         panel.orderOut(nil)
         screen = nil
         closedAt = ProcessInfo.processInfo.systemUptime
+        model.panelDidClose()
         onVisibilityChange?(false)
     }
 

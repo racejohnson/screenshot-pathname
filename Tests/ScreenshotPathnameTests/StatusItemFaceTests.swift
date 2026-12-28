@@ -1,9 +1,22 @@
+import AppKit
 import Testing
 @testable import ScreenshotPathname
 
 @Suite struct StatusItemFaceTests {
     func face(copied: Bool = false, missed: Bool = false, autoCopy: Bool = true) -> StatusItemController.Face {
         StatusItemController.face(copied: copied, missed: missed, autoCopy: autoCopy)
+    }
+
+    @Test func optionClickAcceptsEitherSourceOfModifiers() {
+        #expect(StatusItemController.copiesFrontFile(event: .leftMouseDown, modifiers: .option, held: []))
+        #expect(StatusItemController.copiesFrontFile(event: .leftMouseDown, modifiers: [], held: .option))
+        #expect(!StatusItemController.copiesFrontFile(event: .leftMouseDown, modifiers: [], held: []))
+    }
+
+    @Test func otherPressesOpenThePanelEvenWhenOptionIsHeld() {
+        for event: NSEvent.EventType? in [nil, .keyDown, .rightMouseDown] {
+            #expect(!StatusItemController.copiesFrontFile(event: event, modifiers: .option, held: .option))
+        }
     }
 
     @Test func copyWinsOverEverything() {

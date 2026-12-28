@@ -28,6 +28,14 @@ final class StatusItemController: NSObject {
         panel.onVisibilityChange = { [weak button] isVisible in
             button?.highlight(isVisible)
         }
+        button.setAccessibilityHelp("Open the panel, or use the action to copy the front file’s path.")
+        button.setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: "Copy Front File Path") { [weak self] in
+                guard let self else { return false }
+                self.copyFrontFile()
+                return true
+            }
+        ])
         Task { [weak self, model] in
             for await face in Observations({ Self.face(of: model) }) {
                 self?.show(face)
@@ -71,15 +79,27 @@ final class StatusItemController: NSObject {
         return image
     }
 
+    /// The menu bar can forward a click without its modifiers on macOS 27.
+    /// A VoiceOver press has no mouse event and must ignore held keys.
+    nonisolated static func copiesFrontFile(
+        event: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags, held: NSEvent.ModifierFlags
+    ) -> Bool {
+        event == .leftMouseDown && modifiers.union(held).contains(.option)
+    }
+
     @objc private func clicked(_ sender: NSStatusBarButton) {
-        // A click on a status item does not activate this app, so the user's app is still in front.
-        if NSApp.currentEvent?.modifierFlags.contains(.option) == true {
-            model.copyFrontDocument()
-            // macOS's request would open under an open panel.
-            if model.frontDocument == .needsAccess { panel.close() }
-            return
+        let event = NSApp.currentEvent
+        if Self.copiesFrontFile(event: event?.type, modifiers: event?.modifierFlags ?? [], held: NSEvent.modifierFlags) {
+            copyFrontFile()
+        } else {
+            panel.toggle(below: sender)
         }
-        panel.toggle(below: sender)
+    }
+
+    private func copyFrontFile() {
+        model.copyFrontDocument()
+        // macOS's request would open under an open panel.
+        if model.frontDocument == .needsAccess { panel.close() }
     }
 
     private func show(_ face: Face) {
@@ -91,7 +111,7 @@ final class StatusItemController: NSObject {
         case .copied: "Path copied"
         case .missed: "Nothing to copy"
         }
-        button.toolTip = "Screenshot Pathname · \(state)"
+        button.toolTip = "Screenshot Pathname · \(state)\nOption-click to copy the front file’s path"
         button.setAccessibilityLabel("Screenshot Pathname. \(state)")
     }
 }

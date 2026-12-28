@@ -80,6 +80,7 @@ final class AppModel {
     let isDemo: Bool
 
     @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private var isPanelOpen = false
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var copyTask: Task<Void, Never>?
     @ObservationIgnored private var feedbackTask: Task<Void, Never>?
@@ -206,7 +207,14 @@ final class AppModel {
         let available = ScreenshotFolder.isDirectory(resolved)
         guard resolved != folder || available != folderAvailable else {
             // Screenshots are often deleted right after capture; the next newest takes the row.
-            if recent.contains(where: { !FileManager.default.fileExists(atPath: $0.url.path) }) { rescan() }
+            let current = Date()
+            if (isPanelOpen && !Calendar.current.isDate(now, inSameDayAs: current))
+                || recent.contains(where: { !FileManager.default.fileExists(atPath: $0.url.path) }) {
+                rescan()
+            } else if isPanelOpen {
+                // Keep "Just now" and the relative times fresh without another folder scan.
+                now = current
+            }
             return
         }
 
@@ -214,6 +222,8 @@ final class AppModel {
         folderAvailable = available
         watchTask?.cancel()
         watchTask = nil
+        copyTask?.cancel()
+        copyTask = nil
         rescan()
         guard available else {
             log.notice("Folder unavailable: \(resolved.path, privacy: .public)")
@@ -248,9 +258,13 @@ final class AppModel {
     /// opens. The filled row is the answer to a copy, not a standing state: left over from
     /// an earlier visit it reads as a stuck selection, so every visit starts with none.
     func panelDidOpen() {
-        guard !isDemo else { return }
+        isPanelOpen = true
         copiedPath = nil
-        rescan()
+        if !isDemo { rescan() }
+    }
+
+    func panelDidClose() {
+        isPanelOpen = false
     }
 
     private func rescan() {
@@ -304,6 +318,7 @@ final class AppModel {
 
     func copy(_ screenshot: Screenshot) {
         guard isDemo || FileManager.default.fileExists(atPath: screenshot.url.path) else {
+            showFeedback(copied: false)
             rescan()
             return
         }
@@ -311,13 +326,19 @@ final class AppModel {
     }
 
     private func copy(_ url: URL, title: String = "Screenshot path copied") {
+        if !isDemo {
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            guard pasteboard.setString(url.path, forType: .string) else {
+                copiedPath = nil
+                showFeedback(copied: false)
+                log.error("The clipboard did not accept the path")
+                return
+            }
+        }
         copiedPath = url.path
         showFeedback(copied: true)
         guard !isDemo else { return }
-
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(url.path, forType: .string)
         log.info("Copied \(url.lastPathComponent, privacy: .public)")
         if notifyOnCopy { postNotification(title: title, for: url) }
     }
