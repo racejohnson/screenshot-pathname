@@ -234,6 +234,8 @@ private struct CopyRow<Artwork: View>: View {
 
     var body: some View {
         let isCurrent = model.isCopied(url)
+        // A stationary pointer should not hide one number when Command is held.
+        let showsFinder = isHovering && !(shortcuts.commandDown && shortcut != nil)
         HStack(spacing: 8) {
             artwork
             VStack(alignment: .leading, spacing: 1) {
@@ -255,11 +257,11 @@ private struct CopyRow<Artwork: View>: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            if shortcuts.isShowing, !isHovering, let shortcut {
-                PanelKeycap(key: String(shortcut)).frame(width: 16)
+            if shortcuts.isShowing, !showsFinder, let shortcut {
+                PanelKeycap(key: String(shortcut), selected: isCurrent).frame(width: 16)
             } else {
                 SelectionMark(tint: .copied)
-                    .opacity(isCurrent && !isHovering ? 1 : 0)
+                    .opacity(isCurrent && !showsFinder ? 1 : 0)
             }
         }
         .padding(.leading, 8)
@@ -285,12 +287,13 @@ private struct CopyRow<Artwork: View>: View {
         .accessibilityLabel(spokenLabel)
         .accessibilityValue(isCurrent ? "Path copied" : "")
         .accessibilityHint("Copies the full path")
+        .panelShortcut(shortcut)
         .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { performCopy() }
         .accessibilityAction(named: "Show in Finder") { model.showInFinder(url) }
         // A sibling of the copy target so a reveal never changes the clipboard.
         .overlay(alignment: .trailing) {
-            if isHovering {
+            if showsFinder {
                 Button { model.showInFinder(url) } label: {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 11, weight: .semibold))
