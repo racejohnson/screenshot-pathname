@@ -317,6 +317,12 @@ final class AppModel {
         }
     }
 
+    func chooseShortcut(_ number: Int) -> Bool {
+        guard number > 0, number <= recent.count, number <= Self.recentLimit else { return false }
+        copy(recent[number - 1])
+        return true
+    }
+
     func copy(_ screenshot: Screenshot) {
         guard isDemo || FileManager.default.fileExists(atPath: screenshot.url.path) else {
             showFeedback(copied: false)

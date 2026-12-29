@@ -19,7 +19,7 @@ AI tools like Claude Code and Codex can look at a screenshot if you give them it
 Screenshot Pathname does it for you. It sits in your menu bar, and whenever you take a screenshot it copies the file's full path to your clipboard. Paste it into a terminal, a chat or anywhere else that takes a path.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, an older screenshot picked from the list, and Auto Copy turned off, in dark mode. Each also offers the file in the front window">
+  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, an older screenshot picked from the list, and Auto Copy turned off, in dark mode with shortcuts visible. Each also offers the file in the front window">
 </p>
 
 - **Nothing to remember.** Take screenshots the way you already do; the path is ready to paste half a second later.
@@ -60,7 +60,9 @@ Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screensh
 
 The icon looks like <img src="docs/icon-on.png" height="20" alt="the crop-marks-and-slash icon"> while Auto Copy is on and dims its slash to <img src="docs/icon-off.png" height="20" alt="the icon with a dimmed slash"> while it's off.
 
-From the keyboard: Tab moves between screenshots, Return copies one's path, and Esc closes the panel.
+With the panel open, hold **⌘** or click the keyboard icon to see shortcuts. **⌘1** copies the newest screenshot’s path. **⌘2** through **⌘4** copy the other rows in order.
+
+Tab moves between screenshots, Return copies one's path, and Esc or **⌘W** closes the panel.
 
 ### The file you're working in
 

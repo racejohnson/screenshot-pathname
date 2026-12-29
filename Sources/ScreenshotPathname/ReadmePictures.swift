@@ -81,7 +81,7 @@ enum ReadmePictures {
     /// The panel's content on a flat stand-in for the glass, at the display's scale.
     private static func render(_ model: AppModel, dark: Bool) -> NSBitmapImageRep? {
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let view = PanelView(model: model, close: {})
+        let view = PanelView(model: model, close: {}, shortcuts: PanelShortcuts(pinned: dark))
             .background(Color(nsColor: backdrop(dark: dark)))
             .environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.locale, locale)

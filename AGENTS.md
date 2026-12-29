@@ -25,6 +25,7 @@ Sources/ScreenshotPathname/
 ├── StatusItemController.swift   # menu bar icon (on, off, ✓ after a copy, ✕ after a miss); a click toggles the panel, an Option-click copies the front file's path
 ├── PanelController.swift        # glass panel under the icon (from DayNight and Audio Priority)
 ├── PanelViewport.swift          # fits the panel to its screen and scrolls when needed
+├── PanelShortcuts.swift  # Panel-only Command shortcuts and the keyboard button
 ├── PanelStyle.swift             # dimensions, badges, checks, switches and footer
 ├── PanelView.swift              # the panel: path bar, Recent with folder menu, front window, switches, footer
 ├── ReadmePictures.swift         # --readme: docs/ pictures from made-up screenshots

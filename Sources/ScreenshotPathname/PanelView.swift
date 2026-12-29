@@ -7,6 +7,8 @@ struct PanelView: View {
     /// Puts the panel away, for actions that open a window of their own.
     let close: () -> Void
 
+    var shortcuts = PanelShortcuts()
+
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 0) {
@@ -31,8 +33,8 @@ struct PanelView: View {
                     .frame(height: PanelMetrics.rowHeight)
             } else {
                 VStack(spacing: PanelMetrics.rowGap) {
-                    ForEach(model.recent) { screenshot in
-                        ScreenshotRow(model: model, screenshot: screenshot)
+                    ForEach(Array(model.recent.enumerated()), id: \.element.id) { index, screenshot in
+                        ScreenshotRow(model: model, screenshot: screenshot, shortcut: index + 1)
                     }
                 }
             }
@@ -76,6 +78,9 @@ struct PanelView: View {
         .padding(PanelMetrics.inset)
         .frame(width: PanelMetrics.width)
         .environment(\.controlActiveState, .key)
+        .environment(shortcuts)
+        // A nonactivating window must accept the first click on a row or switch.
+        .allowsWindowActivationEvents(true)
     }
 
     private var documentHint: String {
@@ -209,7 +214,9 @@ private struct CopyRow<Artwork: View>: View {
     let title: String
     let detail: String
     let spokenLabel: String
+    var shortcut: Int?
     let copy: () -> Void
+    @Environment(PanelShortcuts.self) private var shortcuts
     @ViewBuilder let artwork: Artwork
 
     @State private var isHovering = false
@@ -238,8 +245,12 @@ private struct CopyRow<Artwork: View>: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            SelectionMark(tint: .copied)
-                .opacity(isCurrent && !isHovering ? 1 : 0)
+            if shortcuts.isShowing, !isHovering, let shortcut {
+                PanelKeycap(key: String(shortcut)).frame(width: 16)
+            } else {
+                SelectionMark(tint: .copied)
+                    .opacity(isCurrent && !isHovering ? 1 : 0)
+            }
         }
         .padding(.leading, 8)
         .padding(.trailing, PanelMetrics.inset)
@@ -298,6 +309,7 @@ private struct ScreenshotRow: View {
 
     let model: AppModel
     let screenshot: Screenshot
+    let shortcut: Int
 
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
@@ -307,7 +319,7 @@ private struct ScreenshotRow: View {
         let name = screenshot.url.lastPathComponent
         CopyRow(
             model: model, url: screenshot.url, title: when, detail: name,
-            spokenLabel: "\(when), \(name)", copy: { model.copy(screenshot) }
+            spokenLabel: "\(when), \(name)", shortcut: shortcut, copy: { model.copy(screenshot) }
         ) {
             thumbnail(isCurrent: model.isCopied(screenshot))
         }

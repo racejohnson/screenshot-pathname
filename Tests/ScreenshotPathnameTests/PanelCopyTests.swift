@@ -26,6 +26,25 @@ struct PanelCopyTests {
         }
     }
 
+    @Test func numbersFollowTheCurrentOrderAndIgnoreUnusedSlots() {
+        let model = AppModel(isDemo: true)
+        let now = Date()
+        let files = (1...4).map {
+            Screenshot(url: model.folder.appendingPathComponent("Shot \($0).png"), created: now, modified: now)
+        }
+        model.show(.init(recent: files, thumbnails: [:], copied: nil, todayCount: 4, now: now))
+        for (index, file) in files.enumerated() {
+            #expect(model.chooseShortcut(index + 1))
+            #expect(model.isCopied(file))
+        }
+        model.show(.init(recent: [files[2]], thumbnails: [:], copied: nil, todayCount: 1, now: now))
+        #expect(!model.chooseShortcut(0))
+        #expect(!model.chooseShortcut(2))
+        #expect(model.copiedPath == nil)
+        #expect(model.chooseShortcut(1))
+        #expect(model.isCopied(files[2]))
+    }
+
     @Test func selectionFollowsTheCopiedPathAndClearsOnReopen() {
         let model = AppModel(isDemo: true)
         let now = Date()
