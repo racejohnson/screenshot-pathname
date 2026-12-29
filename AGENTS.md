@@ -44,7 +44,7 @@ Resources/
 
 The model re-resolves the folder every 5 s and restarts the watcher only when the folder or its availability changes. New screenshots are copied 0.4 s after detection so capture tools finish first.
 
-The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. Copying a screenshot checks its row and fills the bar at the top. The selection clears the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
+The panel lists the four newest screenshots with Quick Look thumbnails (made on this Mac), and lists the folder again each time it opens. Copying a screenshot or the front file checks its row and puts its folder and filename in the bar at the top. The selection clears the next time the panel opens, so it never reads as a stuck selection. `AppModel(isDemo: true)` (the `--readme` mode) reads and changes nothing outside the app.
 
 The front window's file is copied three ways: ⌥C (Race uses it many times a day, so it is two keys; it takes ç off that key, so the File Path Shortcut switch turns it off for people who type ç, and the panel says so when macOS refuses it), an Option-click on the icon, and the panel's Front Window row. The panel reads the file as it opens, before it takes the keyboard, because the row shows what a click will copy. ⌥C and the panel look first at the front app's selected item (Finder's windows name no document), then at the window's document; ⌥C alone then tries the item under the pointer, for an open Dock stack. A miss (no saved local file, or no Accessibility access) leaves the clipboard alone and shows ✕ on the icon.
 

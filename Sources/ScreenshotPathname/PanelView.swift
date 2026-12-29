@@ -17,20 +17,34 @@ struct PanelView: View {
                     .padding(.bottom, 8)
             }
 
-            PathBar(model: model)
-                .padding(.bottom, 6)
+            if let target = model.featured {
+                PathBar(model: model, target: target)
+                    .padding(.bottom, 6)
+            }
 
             SectionHeader(title: "Recent") {
                 FolderMenu(model: model, close: close)
             }
             .padding(.bottom, PanelMetrics.rowGap)
             if model.recent.isEmpty {
-                Text(model.folderAvailable ? "New screenshots will appear here" : "No screenshots to show")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary.opacity(0.7))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .frame(height: PanelMetrics.rowHeight)
+                if model.folderAvailable {
+                    HStack(spacing: 8) {
+                        Image(systemName: "viewfinder")
+                            .font(.system(size: 13, weight: .medium))
+                            .panelBadge(nil)
+                            .frame(width: ScreenshotRow.thumbnailWidth)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("No screenshots yet")
+                                .font(.system(size: 13, weight: .medium))
+                            Text(model.followsSystemLocation ? "Capture an area with ⇧⌘4" : "Save a screenshot in this folder")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.primary.opacity(0.7))
+                        }
+                    }
+                    .frame(minHeight: PanelMetrics.rowHeight)
+                    .padding(.horizontal, 8)
+                    .accessibilityElement(children: .combine)
+                }
             } else {
                 VStack(spacing: PanelMetrics.rowGap) {
                     ForEach(Array(model.recent.enumerated()), id: \.element.id) { index, screenshot in
@@ -119,7 +133,7 @@ private struct LoginItemRow: View {
 extension Color {
     /// The app icon’s aqua, darkened for the checkmark on light glass.
     static let copied = dynamic(light: 0x097CA6, dark: 0x32BBE1)
-    static let copiedOnWhite = dynamic(light: 0x097CA6, dark: 0x097CA6)
+    static let copiedText = dynamic(light: 0x005E80, dark: 0x66D2EE)
 
     private static func dynamic(light: Int, dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -144,63 +158,59 @@ enum Motion {
 
 // MARK: Path bar
 
-/// The capsule at the top. It offers the newest screenshot's path; after a copy it holds
-/// the path that was copied, filled white, until the panel is next opened.
+/// Give the filename the full width. In a narrow panel, shortening a
+/// single combined path usually loses the part that identifies the file.
 private struct PathBar: View {
     let model: AppModel
-    @State private var isHovering = false
+    let target: AppModel.PathTarget
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
 
     var body: some View {
-        let screenshot = model.featured
-        let isFilled = screenshot.map(model.isCopied) ?? false
-        let path = screenshot.map { ScreenshotFolder.displayPath($0.url) }
-        let emptyText = model.folderAvailable ? "No screenshots yet" : "Folder not found"
-        HStack(spacing: 8) {
-            Image(systemName: screenshot == nil ? "photo" : isFilled ? "checkmark.circle.fill" : "doc.on.clipboard")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isFilled ? AnyShapeStyle(Color.copiedOnWhite) : AnyShapeStyle(.primary))
-                .frame(width: PanelMetrics.badge)
-            Text(path ?? emptyText)
-                .font(.system(size: 11.5, weight: .medium))
-                .lineLimit(1)
-                .allowsTightening(true)
-                .truncationMode(.middle)
-            Spacer(minLength: 4)
-            if screenshot != nil {
-                Text(isFilled ? "Copied" : "Copy")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .opacity(0.8)
+        let url = target.url
+        let copied = model.isCopied(url)
+        let offerRepeat = hovering && copied && !model.justCopied
+        let folder = ScreenshotFolder.displayPath(url.deletingLastPathComponent())
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        Button {
+            withAnimation(Motion.glide) { model.copyFeatured(target) }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Image(systemName: "folder")
+                    Text(folder)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    Spacer(minLength: 3)
+                    HStack(spacing: 4) {
+                        Image(systemName: copied && !offerRepeat ? "checkmark.circle.fill" : "doc.on.doc")
+                            .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        Text(offerRepeat ? "Copy Again" : copied ? "Copied" : "Copy Path")
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(copied && contrast != .increased ? AnyShapeStyle(Color.copiedText) : AnyShapeStyle(.primary))
                     .fixedSize()
+                }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.primary.opacity(0.74))
+                Text(url.lastPathComponent)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .truncationMode(.middle)
             }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+            .background(.primary.opacity(hovering ? 0.085 : 0.044), in: shape)
+            .overlay(shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.5 : 0.075), lineWidth: 0.5))
+            .contentShape(shape)
         }
-        .padding(.leading, 8)
-        .padding(.trailing, PanelMetrics.inset)
-        .frame(height: PanelMetrics.trackHeight)
-        .frame(maxWidth: .infinity)
-        // White in both appearances, as in Control Center. A plain colour, because
-        // `.primary` goes grey on glass.
-        .foregroundStyle(isFilled ? AnyShapeStyle(Color.black) : AnyShapeStyle(.primary))
-        .background(Capsule().fill(isFilled ? AnyShapeStyle(Color.white.opacity(0.92)) : AnyShapeStyle(.primary.opacity(isHovering && screenshot != nil ? 0.12 : 0.08))))
-        .overlay(Capsule(style: .circular).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
-        .contentShape(Capsule())
-        .onHover { isHovering = $0 }
-        .onTapGesture {
-            if let screenshot { withAnimation(Motion.glide) { model.copy(screenshot) } }
-        }
-        // Focus comes from the keyboard only (Tab, with keyboard navigation on), so a
-        // click leaves no focus ring behind.
-        .focusable(screenshot != nil, interactions: .activate)
-        .onKeyPress(keys: [.return, .space]) { _ in
-            guard let screenshot else { return .ignored }
-            withAnimation(Motion.glide) { model.copy(screenshot) }
-            return .handled
-        }
-        // The path in full, since it is cut short in the bar.
-        .help(screenshot.map { isFilled ? "Copied: \($0.url.path)" : "Click to copy \($0.url.path)" } ?? "")
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(screenshot.map { "\(isFilled ? "Copied" : "Copy path"), \($0.url.lastPathComponent)" } ?? emptyText)
-        .accessibilityAddTraits(screenshot == nil ? [] : .isButton)
-        .accessibilityAction { if let screenshot { model.copy(screenshot) } }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(copied ? "Copied: \(url.path)" : "Click to copy \(url.path)")
+        .accessibilityLabel("Copy path, \(url.lastPathComponent)")
+        .accessibilityValue(copied ? "Copied, \(folder)" : folder)
     }
 }
 
@@ -421,9 +431,10 @@ private struct FolderMenu: View {
 
     var body: some View {
         let path = ScreenshotFolder.displayPath(model.folder)
+        let alreadyShown = model.featured?.url.deletingLastPathComponent().path == model.folder.path
         let label = HStack(spacing: 5) {
             Image(systemName: model.folderAvailable ? "folder.fill" : "folder.badge.questionmark")
-            Text(path)
+            Text(alreadyShown ? "Folder" : path)
                 .lineLimit(1)
                 .truncationMode(.head)
             Image(systemName: "chevron.down")
@@ -452,7 +463,7 @@ private struct FolderMenu: View {
             .buttonStyle(.plain)
             .frame(maxWidth: 200, alignment: .trailing)
             .menuIndicator(.hidden)
-            .help("Change screenshot folder\n\(model.folder.path)")
+            .help("Screenshot folder\n\(model.folder.path)")
             .accessibilityLabel("Change screenshot folder")
             .accessibilityValue(path)
         }

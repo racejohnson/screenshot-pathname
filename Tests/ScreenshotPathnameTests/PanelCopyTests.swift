@@ -36,6 +36,7 @@ struct PanelCopyTests {
         for (index, file) in files.enumerated() {
             #expect(model.chooseShortcut(index + 1))
             #expect(model.isCopied(file))
+            #expect(model.featured == .screenshot(file))
         }
         model.show(.init(recent: [files[2]], thumbnails: [:], copied: nil, todayCount: 1, now: now))
         #expect(!model.chooseShortcut(0))
@@ -43,6 +44,21 @@ struct PanelCopyTests {
         #expect(model.copiedPath == nil)
         #expect(model.chooseShortcut(1))
         #expect(model.isCopied(files[2]))
+    }
+
+    @Test func frontFileCanFillAnEmptyBarAndNeverCopiesADifferentFile() {
+        let model = AppModel(isDemo: true)
+        let file = URL(fileURLWithPath: "/Documents/Only file.pdf")
+        let stale = URL(fileURLWithPath: "/Documents/Stale.pdf")
+        model.show(.init(recent: [], thumbnails: [:], copied: nil, todayCount: 0, now: Date(), frontDocument: .file(file)))
+        #expect(model.featured == nil)
+        model.copyFeatured(.frontFile(stale))
+        #expect(model.copiedPath == nil)
+        model.copyCapturedDocument()
+        #expect(model.featured?.url == file)
+        model.panelDidClose()
+        model.panelDidOpen()
+        #expect(model.featured == nil)
     }
 
     @Test func selectionFollowsTheCopiedPathAndClearsOnReopen() {
@@ -54,16 +70,21 @@ struct PanelCopyTests {
         model.show(.init(recent: [first, second], thumbnails: [:], copied: nil, todayCount: 2, now: now, frontDocument: .file(file)))
 
         model.panelDidOpen()
-        #expect(model.featured == first)
-        model.copy(second)
+        #expect(model.featured == .screenshot(first))
+        model.copyFeatured(.screenshot(second))
         #expect(model.isCopied(second))
-        #expect(model.featured == second)
+        #expect(model.featured == .screenshot(second))
+        let size = NSHostingView(rootView: PanelView(model: model, close: {})).fittingSize
         model.copyCapturedDocument()
+        #expect(NSHostingView(rootView: PanelView(model: model, close: {})).fittingSize == size)
+        #expect(model.isCopied(file))
+        #expect(model.featured == .frontFile(file))
+        model.copyFeatured(.frontFile(file))
         #expect(model.isCopied(file))
         #expect(!model.isCopied(second))
         model.panelDidClose()
         model.panelDidOpen()
         #expect(model.copiedPath == nil)
-        #expect(model.featured == first)
+        #expect(model.featured == .screenshot(first))
     }
 }

@@ -239,9 +239,32 @@ final class AppModel {
 
     // MARK: Recent screenshots
 
-    /// The panel's top bar: the screenshot just copied, or else the newest, ready to copy.
-    var featured: Screenshot? {
-        recent.first(where: isCopied) ?? recent.first
+    /// The bar and its action share a target. Copying the front file should
+    /// never leave the newest screenshot at the top with a different path.
+    enum PathTarget: Equatable {
+        case screenshot(Screenshot)
+        case frontFile(URL)
+
+        var url: URL {
+            switch self {
+            case .screenshot(let shot): shot.url
+            case .frontFile(let file): file
+            }
+        }
+    }
+
+    var featured: PathTarget? {
+        if case .file(let url) = frontDocument, isCopied(url) { return .frontFile(url) }
+        return (recent.first(where: isCopied) ?? recent.first).map(PathTarget.screenshot)
+    }
+
+    func copyFeatured(_ target: PathTarget) {
+        switch target {
+        case .screenshot(let shot): copy(shot)
+        case .frontFile(let file):
+            guard frontDocument == .file(file) else { return }
+            copyCapturedDocument()
+        }
     }
 
     func isCopied(_ screenshot: Screenshot) -> Bool {
@@ -447,6 +470,13 @@ final class AppModel {
     func copyCapturedDocument() {
         switch frontDocument {
         case .file(let url):
+            // The file may have moved after we captured the front window.
+            guard isDemo || FileManager.default.fileExists(atPath: url.path) else {
+                if isCopied(url) { copiedPath = nil }
+                frontDocument = .none(appName: nil)
+                showFeedback(copied: false)
+                return
+            }
             copy(url, title: "File path copied")
         case .needsAccess:
             guard !isDemo else { return }

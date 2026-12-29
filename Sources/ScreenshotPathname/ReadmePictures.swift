@@ -59,8 +59,9 @@ enum ReadmePictures {
         // 1. A screenshot was taken with the panel open: its path was just copied.
         model.show(demo(copied: recent[0]))
         shoot(dark: false)
-        // 2. An older one was clicked, and its path was copied instead.
-        model.show(demo(copied: recent[2]))
+        // 2. A copy from the front window updates the bar as well as its row.
+        model.show(demo(copied: nil))
+        model.copyCapturedDocument()
         shoot(dark: false)
         // 3. Auto Copy off, in dark mode, with a web page in front.
         model.show(demo(copied: nil, autoCopy: false, front: .none(appName: "Safari")))

@@ -19,7 +19,7 @@ AI tools like Claude Code and Codex can look at a screenshot if you give them it
 Screenshot Pathname does it for you. It sits in your menu bar, and whenever you take a screenshot it copies the file's full path to your clipboard. Paste it into a terminal, a chat or anywhere else that takes a path.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, an older screenshot picked from the list, and Auto Copy turned off, in dark mode with shortcuts visible. Each also offers the file in the front window">
+  <img src="docs/panel.png" width="840" alt="The Screenshot Pathname panel open below its menu-bar icon, three times: a screenshot just taken and its path copied, the front document’s path copied, and Auto Copy turned off, in dark mode with shortcuts visible. Each also offers the file in the front window">
 </p>
 
 - **Nothing to remember.** Take screenshots the way you already do; the path is ready to paste half a second later.
@@ -48,9 +48,9 @@ This builds the app, puts it in your **Applications** folder and opens it. To up
 
 Screenshot Pathname has no Dock icon; it lives in your menu bar. Take a screenshot, and when the icon flashes a ✓ the path is on your clipboard. Click the icon to open the panel, and click it again to close it. If the icon is hidden, open the running app again from Spotlight or Finder. The panel opens at the top right of the screen.
 
-- **The bar at the top** shows the last screenshot path you copied in this panel, or the newest screenshot’s path. Click it to copy that path.
+- **The bar at the top** shows the folder and filename on separate lines. It starts with the newest screenshot and follows whichever screenshot or front file you copy. Click it to copy that full path again.
 - **Recent**: your last four screenshots. Click one to copy its path. The copied row gets a checkmark until the next visit. To reveal a file in Finder, hover over its row and click the magnifying glass, or right-click and choose **Show in Finder**.
-- Click **the folder beside Recent** to choose another one, return to the macOS screenshot location, or show the folder in Finder.
+- Click **the folder menu beside Recent** to choose another one, return to the macOS screenshot location, or show the folder in Finder.
 - **Auto Copy**: on, each new screenshot's path is copied. Off, new screenshots aren't copied, and you can still click one to copy its path.
 - **File Path Shortcut**: on, Option-C copies the path of the file in the front window. Off, Option-C types ç again, and Option-clicking the icon still copies the path. On by default.
 - **Option-Click Files**: on, Option-clicking a file or folder copies its path. Off, Option-clicks work as they always did. On by default.
